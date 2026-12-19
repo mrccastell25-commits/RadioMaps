@@ -38,7 +38,7 @@ nav button.on{color:var(--g)}nav button span{display:block;font-size:20px;margin
 .ctl{display:flex;align-items:center;gap:10px;margin-top:10px}
 .ctl button,.top button{background:none;border:0;color:var(--tx);font-size:20px;cursor:pointer;padding:4px 8px}
 .ctl button:hover,.top button:hover{color:var(--g)}
-#vol{flex:1;accent-color:var(--g)}#fav.on{color:var(--g)}
+#vol{flex:1;accent-color:var(--g)}#fav.on{color:#ff2d3d!important}
 .top{position:absolute;z-index:3;top:10px;right:10px;display:flex;gap:8px}
 .top button{background:var(--bg);border-radius:10px;font-size:13px;padding:10px 13px;border:1px solid #ffffff30}
 .maplibregl-ctrl-bottom-right{bottom:20px}
@@ -46,22 +46,36 @@ html,body{height:100dvh}
 @media(max-width:700px){
 #side{left:8px;right:8px;width:auto;top:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-height:62dvh}
 #panel{display:none;max-height:46dvh}body.list #panel{display:flex}
-.top{top:calc(8px + env(safe-area-inset-top,0px));right:8px}
+.top{top:calc(64px + env(safe-area-inset-top,0px));right:8px}
 .maplibregl-ctrl-bottom-right{display:none}
 .ctl button{font-size:24px;padding:8px 12px}nav button{padding:12px 4px}
 }
 #start[hidden]{display:none}
-#start{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;gap:10px;padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px));overflow:auto;background:repeating-linear-gradient(90deg,#6b3a14 0 14px,#7a4519 14px 30px,#5f3311 30px 44px)}
-.sh{display:flex;align-items:center;gap:12px;font-size:30px}.sh b{display:block;font-style:italic;font-size:30px;text-shadow:0 2px 4px #000}.sh i{display:block;font-size:14px;color:#ffd24a}
-.sb{background:#1d1d1d;border-radius:12px;border:2px solid #b8742b;overflow:hidden}.sb[hidden]{display:none}
-.bh{padding:10px 14px;font-size:18px;background:#2b2b2b}
-.bl{max-height:140px;overflow:auto;padding:6px}.bi{padding:12px;border-top:1px solid #ffffff1f;display:flex;justify-content:space-between;cursor:pointer}
-.bi.on{background:linear-gradient(#1f5fe0,#0b3fb8);border-radius:6px}
+#start{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;gap:12px;padding:calc(14px + env(safe-area-inset-top,0px)) 14px calc(14px + env(safe-area-inset-bottom,0px));overflow:auto;color:#dff6ff;background:radial-gradient(120% 60% at 50% -10%,#0b3a6b88,transparent 60%),radial-gradient(80% 50% at 100% 100%,#6a2cff44,transparent 60%),linear-gradient(#030712,#050b1d)}
+#start::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(#22d3ee14 1px,transparent 1px),linear-gradient(90deg,#22d3ee14 1px,transparent 1px);background-size:36px 36px;-webkit-mask-image:linear-gradient(#000,transparent 85%);mask-image:linear-gradient(#000,transparent 85%)}
+#start>*{position:relative}
+.sh{display:flex;align-items:center;gap:14px;margin:4px 2px 6px}
+.sh svg{width:54px;height:54px;flex:0 0 54px;filter:drop-shadow(0 0 8px #22d3ee)}
+.sh b{display:block;font-size:28px;letter-spacing:.22em;font-weight:800;background:linear-gradient(90deg,#67e8f9,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sh i{display:block;font-style:normal;font-size:11px;letter-spacing:.32em;color:#7dd3fc;margin-top:4px}
+.sb{background:#0a1630b0;border:1px solid #22d3ee55;border-radius:10px;overflow:hidden;box-shadow:0 0 18px #22d3ee22 inset,0 0 14px #0ea5e91f}
+.sb[hidden]{display:none}
+.bh{padding:10px 14px;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#67e8f9;border-bottom:1px solid #22d3ee33;background:linear-gradient(90deg,#22d3ee22,transparent)}
+.bl{max-height:140px;overflow:auto;padding:6px}
+.bi{padding:12px;border:1px solid transparent;border-radius:6px;display:flex;justify-content:space-between;cursor:pointer;color:#cfe9f7}
+.bi+.bi{margin-top:2px}
+.bi.on{background:linear-gradient(90deg,#0891b2aa,#4f46e5aa);border-color:#67e8f9;color:#fff;box-shadow:0 0 14px #22d3ee66}
+.bi.on b{color:#a5f3fc}
 .cb{display:flex;gap:8px;padding:8px}
-.cb button,.sa button{flex:1;padding:14px;border-radius:10px;border:1px solid #ffffff30;background:#333;color:#fff;font-size:17px;cursor:pointer}
-.cb button.on,.sa .blue{background:linear-gradient(#1f5fe0,#0b3fb8);box-shadow:0 0 10px #3b7bff}
-.sa{display:flex;gap:10px;margin-top:auto}.sa button{font-weight:700;padding:16px}.sa small{display:block;font-weight:400;font-size:12px}
-#sm{min-height:16px;font-size:13px;color:#ffd24a;text-align:center}
+.cb button,.sa button{flex:1;padding:14px;border-radius:8px;border:1px solid #22d3ee55;background:#08122a;color:#dff6ff;font-size:16px;cursor:pointer}
+.cb button.on{background:linear-gradient(90deg,#0891b2,#4f46e5);border-color:#67e8f9;box-shadow:0 0 16px #22d3ee88}
+.sa{display:flex;gap:10px;margin-top:auto}
+.sa button{font-weight:700;padding:16px;text-transform:uppercase;font-size:14px;letter-spacing:.1em}
+.sa small{display:block;font-weight:400;font-size:10px;letter-spacing:.1em;margin-top:3px;color:#7dd3fc}
+.sa .blue{background:linear-gradient(90deg,#06b6d4,#7c3aed);border:0;box-shadow:0 0 22px #22d3ee88;color:#fff}
+#sm{min-height:16px;font-size:13px;color:#67e8f9;text-align:center}
+#startBtn{position:absolute;z-index:3;left:8px;top:calc(8px + env(safe-area-inset-top,0px));padding:12px 18px;border:0;border-radius:14px;background:linear-gradient(90deg,#06b6d4,#7c3aed);color:#fff;font-size:15px;font-weight:800;letter-spacing:.08em;box-shadow:0 0 18px #22d3ee99;cursor:pointer;animation:glow 2.4s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 0 30px #22d3ee}}
 .mobonly{display:none}
 @media(max-width:700px){.mobonly{display:inline-block}}
 #lst{font-size:14px!important}
@@ -71,20 +85,22 @@ html,body{height:100dvh}
 @media(max-width:700px){.top{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 16px)}.top button{font-size:12px;padding:8px 10px}}
 .sbar{display:flex;gap:8px;margin:12px 0 4px}.sbar #q{flex:1;width:auto;margin:0}
 #qb{padding:10px 16px;border:0;border-radius:8px;background:var(--g);color:#06150d;font-weight:700;cursor:pointer}
+.hf{color:#ff2d3d;font-size:18px}.row.on .hf{color:#8a0014}
 </style>
 </head>
 <body>
 <div id="map"></div>
 <div id="start" hidden>
- <div class="sh"><span>📻</span><div><b>RadioMaps</b><i>Música sempre com você</i></div></div>
+ <div class="sh"><svg viewBox="0 0 64 64" fill="none" stroke="#67e8f9" stroke-width="2"><circle cx="32" cy="32" r="20"/><ellipse cx="32" cy="32" rx="9" ry="20"/><path d="M12 32h40M15 21h34M15 43h34"/><path d="M50 10a26 26 0 0 1 4 12M56 6a34 34 0 0 1 6 18" stroke="#a78bfa"/></svg><div><b>RADIOMAPS</b><i>SINTONIZE O PLANETA</i></div></div>
  <div class="sb"><div class="bh">🌐 Escolha um País</div><div class="cb"><button id="c-br" class="on">🇧🇷 Brasil</button><button id="c-ot">🌐 Outro País</button></div></div>
  <div class="sb" id="b-country" hidden></div>
  <div class="sb" id="b-state"></div>
  <div class="sb" id="b-city"></div>
- <div class="sa"><button id="loc">📍 Minha Localização<small>Rádios próximas</small></button><button id="go" class="blue">🔍 Buscar Rádios</button></div>
+ <div class="sa"><button id="loc">◎ Minha Localização<small>Rádios próximas</small></button><button id="go" class="blue">⌕ Buscar Rádios</button></div>
  <div id="sm"></div>
 </div>
-<div class="top"><button id="startBtn" class="mobonly">Início</button><button id="home">Visão global</button><button id="spin">Girar: on</button><button id="fs" class="mobonly">Tela cheia</button><button id="pwr" class="mobonly">⏻ Sair</button></div>
+<button id="startBtn" class="mobonly">⌂ INÍCIO</button>
+<div class="top"><button id="home">Visão global</button><button id="spin">Girar: off</button><button id="fs" class="mobonly">Tela cheia</button><button id="pwr" class="mobonly">⏻ Sair</button></div>
 <div id="side">
  <div id="panel">
   <div id="ph"><div class="av" id="av">♪</div><div class="t"><div id="pt">RadioMaps</div><div id="ps">Explore o globo</div></div><div id="clock"></div></div>
@@ -108,8 +124,8 @@ const MAPTILER_KEY="rLgPaOQamQB8vhc1pfC1";
 const HOME={center:[-51.18,-29.9],zoom:1.8};
 const RADIOMAPS_API=""; // backend próprio: GET /stations → [{id,name,city,state,country,lat,lon,logo,url}]
 const $=id=>document.getElementById(id), audio=$("audio");
-let stations=[], selected=null, spinning=true, interacting=false;
-const map=new maplibregl.Map({container:"map",style:`https://api.maptiler.com/maps/satellite/style.json?key=${MAPTILER_KEY}`,center:HOME.center,zoom:HOME.zoom,minZoom:.8,maxZoom:16,attributionControl:false});
+let stations=[], selected=null, spinning=false, interacting=false, lastSel=0;
+const map=new maplibregl.Map({container:"map",style:`https://api.maptiler.com/maps/satellite/style.json?key=${MAPTILER_KEY}`,center:HOME.center,zoom:HOME.zoom,minZoom:.8,maxZoom:17,attributionControl:false});
 map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),"bottom-right");
 map.addControl(new maplibregl.AttributionControl({compact:true}),"bottom-left");
 map.on("error",e=>console.error(e.error||e));
@@ -123,10 +139,25 @@ map.on("load",async()=>{
   map.addLayer({id:"cl",type:"circle",source:"stations",filter:["has","point_count"],paint:{"circle-color":"#00d36a","circle-radius":["step",["get","point_count"],10,10,14,50,19,200,25],"circle-opacity":.85}});
   map.addLayer({id:"cl-n",type:"symbol",source:"stations",filter:["has","point_count"],layout:{"text-field":["get","point_count_abbreviated"],"text-size":12,"text-allow-overlap":true},paint:{"text-color":"#06150d"}});
   map.addLayer({id:"pt",type:"circle",source:"stations",filter:["!",["has","point_count"]],paint:{"circle-color":"#00e676","circle-radius":["interpolate",["linear"],["zoom"],1,2,5,3.5,9,5,14,7],"circle-opacity":.95}});
+  map.addSource("favs",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
+  {const c=document.createElement("canvas");c.width=c.height=64;const g=c.getContext("2d");
+   g.beginPath();g.moveTo(32,56);g.bezierCurveTo(8,38,4,22,12,13);g.bezierCurveTo(19,6,28,9,32,17);g.bezierCurveTo(36,9,45,6,52,13);g.bezierCurveTo(60,22,56,38,32,56);g.closePath();
+   g.fillStyle="#ff2d3d";g.fill();g.lineWidth=4;g.strokeStyle="#fff";g.stroke();
+   map.addImage("heart",g.getImageData(0,0,64,64),{pixelRatio:2});}
+  map.addLayer({id:"fav-h",type:"symbol",source:"favs",layout:{"icon-image":"heart","icon-size":.9,"icon-anchor":"bottom","icon-offset":[0,-6],"icon-allow-overlap":true,"icon-ignore-placement":true}});
+  map.on("mouseenter","fav-h",()=>map.getCanvas().style.cursor="pointer");map.on("mouseleave","fav-h",()=>map.getCanvas().style.cursor="");
+  paintFavMap();
   map.addLayer({id:"ring",type:"circle",source:"sel",paint:{"circle-radius":20,"circle-color":"rgba(0,0,0,0)","circle-stroke-color":"#ff2d3d","circle-stroke-width":3}});
   map.addLayer({id:"dot",type:"circle",source:"sel",paint:{"circle-radius":3.5,"circle-color":"#ff2d3d","circle-stroke-color":"#fff","circle-stroke-width":1.5}});
-  map.on("click","cl",async e=>{const f=e.features[0];stopSpin();const z=await map.getSource("stations").getClusterExpansionZoom(f.properties.cluster_id);map.easeTo({center:f.geometry.coordinates,zoom:Math.min(z,9)});});
-  map.on("click","pt",e=>{const s=stations[e.features[0].properties.i];if(s)selectStation(s);});
+  map.on("click",async e=>{
+    const R=26,fs=map.queryRenderedFeatures([[e.point.x-R,e.point.y-R],[e.point.x+R,e.point.y+R]],{layers:["fav-h","pt","cl"]});
+    if(!fs.length)return;
+    let best=null,bd=1e9;
+    for(const f of fs){const pp=map.project(f.geometry.coordinates),d=Math.hypot(pp.x-e.point.x,pp.y-e.point.y)-(f.layer.id==="fav-h"?10:0);if(d<bd){bd=d;best=f;}}
+    if(best.layer.id==="cl"){stopSpin();moved=true;const z=await map.getSource("stations").getClusterExpansionZoom(best.properties.cluster_id);map.easeTo({center:best.geometry.coordinates,zoom:Math.min(z,9)});return;}
+    const s=best.layer.id==="fav-h"?favs.find(x=>x.id===best.properties.id):stations[best.properties.i];
+    if(s)selectStation(s);
+  });
   for(const l of["cl","pt"]){map.on("mouseenter",l,()=>map.getCanvas().style.cursor="pointer");map.on("mouseleave",l,()=>map.getCanvas().style.cursor="");}
   await loadStations(); spinLoop();
 });
@@ -157,7 +188,7 @@ map.on("load",async()=>{
     async function loadStations(){
       try{
         let res; try{ if(!RADIOMAPS_API) throw 0; res=await fetchFromRadioMaps(); } catch{ res=await fetchFromRadioBrowser(); }
-        stations=res.list.filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lon)&&s.url).map(s=>({id:s.id||s.url,name:s.name||"Rádio sem nome",city:s.city||"",state:s.state||"",country:s.country||"",cc:s.cc||"",lat:s.lat,lon:s.lon,logo:s.logo||"",url:s.url}));
+        stations=res.list.filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lon)&&s.url).map(s=>({id:s.id||s.url,name:s.name||"Rádio sem nome",city:s.city||"",state:canonState(s.cc,s.state||""),country:s.country||"",cc:s.cc||"",lat:s.lat,lon:s.lon,logo:s.logo||"",url:s.url}));
         map.getSource("stations").setData({type:"FeatureCollection",features:stations.map((s,i)=>({type:"Feature",geometry:{type:"Point",coordinates:[s.lon,s.lat]},properties:{i}}))});
         startUI();$("v-explore").innerHTML='<div class="msg">'+stations.length+' estações carregadas. Gire o globo e aproxime para ver as rádios da região.</div>';
       }catch(e){console.error(e);$("v-explore").innerHTML='<div class="msg">Não foi possível carregar o catálogo. Recarregue a página.</div>';}
@@ -167,7 +198,7 @@ map.on("load",async()=>{
     const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;};
     const km=(a,b)=>{const r=Math.PI/180,dLa=(b.lat-a.lat)*r,dLo=(b.lon-a.lon)*r,h=Math.sin(dLa/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)**2;return 12742*Math.asin(Math.sqrt(h));};
     function setImg(box,s){box.replaceChildren();box.textContent=(s.name||"♪").trim().charAt(0).toUpperCase();if(!s.logo)return;const i=new Image();i.alt="";i.referrerPolicy="no-referrer";i.onload=()=>box.replaceChildren(i);i.src=s.logo;}
-    function row(s,sub){const r=el("div","row"+(selected&&selected.id===s.id?" on":""));const n=el("div","n");n.append(el("div","nm",s.name),el("div","sub",sub));r.append(n);r.onclick=()=>selectStation(s);return r;}
+    function row(s,sub){const r=el("div","row"+(selected&&selected.id===s.id?" on":""));const n=el("div","n");n.append(el("div","nm",s.name),el("div","sub",sub));r.append(n);if(isFav(s))r.append(el("span","hf","♥"));r.onclick=()=>selectStation(s);return r;}
     let order=[];
     function refresh(c){
       if(!stations.length)return;
@@ -207,17 +238,18 @@ map.on("load",async()=>{
     const saveFavs=()=>{try{localStorage.setItem("radiomaps:favs",JSON.stringify(favs));}catch{}};
     const isFav=s=>s&&favs.some(f=>f.id===s.id);
     function renderFav(){const v=$("v-fav");v.replaceChildren(el("h2","","Favoritos"));if(!favs.length)v.append(el("div","msg","Toque em ♡ no player para salvar uma rádio."));favs.forEach(s=>v.append(row(s,[s.state,s.country].filter(Boolean).join(" · "))));}
-    $("fav").onclick=()=>{if(!selected)return;favs=isFav(selected)?favs.filter(f=>f.id!==selected.id):[...favs,selected];saveFavs();paintFav();renderFav();};
+    $("fav").onclick=()=>{if(!selected)return;favs=isFav(selected)?favs.filter(f=>f.id!==selected.id):[...favs,selected];saveFavs();paintFav();renderFav();paintFavMap();};
     function paintFav(){const on=isFav(selected);$("fav").textContent=on?"♥":"♡";$("fav").classList.toggle("on",on);}
 
     /* ===== Seleção: voa até a estação e toca ===== */
     function selectStation(s){
+      const now=Date.now();if(selected&&selected.id===s.id&&now-lastSel<600)return;lastSel=now; // evita seleção dupla (ponto + coração)
       if(innerWidth<=700)setList(false);
       selected=s; stopSpin();
       map.getSource("sel").setData({type:"Point",coordinates:[s.lon,s.lat]});
       $("pn").textContent=s.name; $("pl2").textContent=[s.city,s.state,s.country].filter(Boolean).join(", ")||"—";
       setImg($("lg"),s); paintFav(); refresh({lat:s.lat,lng:s.lon});
-      map.flyTo({center:[s.lon,s.lat],zoom:14,pitch:40,curve:1.7,speed:.7,essential:true,padding:innerWidth>700?{left:420}:{bottom:$("side").offsetHeight+16}});
+      map.flyTo({center:[s.lon,s.lat],zoom:map.getMaxZoom(),pitch:40,curve:1.7,speed:.7,essential:true,padding:innerWidth>700?{left:420}:{bottom:$("side").offsetHeight+16}});
       play(s);
     }
     const SIL="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
@@ -270,15 +302,19 @@ map.on("load",async()=>{
     $("go").onclick=()=>{
       let l=stations.filter(x=>x.cc===st.cc);if(st.state)l=l.filter(x=>x.state===st.state);if(st.city)l=l.filter(x=>x.city===st.city);
       if(!l.length){$("sm").textContent="Nenhuma rádio encontrada para essa escolha.";return;}
-      const b=new maplibregl.LngLatBounds();l.forEach(x=>b.extend([x.lon,x.lat]));
-      stopSpin();closeStart();$("sm").textContent="";
-      map.fitBounds(b,{padding:{top:70,left:30,right:30,bottom:$("side").offsetHeight+30},maxZoom:st.city?11:7,duration:2200,essential:true});
+      const q=(arr,p)=>arr[Math.min(arr.length-1,Math.floor(p*arr.length))];
+      const lons=l.map(x=>x.lon).sort((m,n)=>m-n),lats=l.map(x=>x.lat).sort((m,n)=>m-n);
+      const lo=l.length>20?.05:0,hi=l.length>20?.95:1; // descarta 5% de cada ponta (coordenadas erradas)
+      const bb=new maplibregl.LngLatBounds([q(lons,lo),q(lats,lo)],[q(lons,hi),q(lats,hi)]);
+      moved=true;stopSpin();closeStart();$("sm").textContent="";
+      map.jumpTo({pitch:0,bearing:0});
+      map.fitBounds(bb,{padding:{top:70,left:30,right:30,bottom:$("side").offsetHeight+30},maxZoom:st.city?11:(st.state?7:5),duration:2200,essential:true});
     };
     $("loc").onclick=()=>{
       if(!navigator.geolocation){$("sm").textContent="Seu navegador não permite localização.";return;}
       $("sm").textContent="Obtendo localização…";
       navigator.geolocation.getCurrentPosition(p=>{
-        stopSpin();closeStart();$("sm").textContent="";
+        moved=true;stopSpin();closeStart();$("sm").textContent="";
         map.flyTo({center:[p.coords.longitude,p.coords.latitude],zoom:8,pitch:0,curve:1.6,speed:.8,essential:true,padding:{bottom:$("side").offsetHeight+16}});
       },()=>{$("sm").textContent="Não foi possível obter a localização (exige https ou localhost e permissão).";},{timeout:10000});
     };
@@ -293,7 +329,7 @@ map.on("load",async()=>{
     const exitFS=()=>{try{const r=(document.exitFullscreen||document.webkitExitFullscreen).call(document);r&&r.catch&&r.catch(()=>{});}catch{}};
     let fsOff=false;
     if(!canFS)$("fs").remove(); // iPhone/Safari: sem tela cheia na web (use "Adicionar à Tela de Início")
-    ["pointerup","click"].forEach(ev=>addEventListener(ev,()=>{if(innerWidth<=700&&canFS&&!fsOff&&!inFS())enterFS();},true));
+    ["pointerup","click"].forEach(ev=>addEventListener(ev,e=>{if(e.target&&e.target.closest&&e.target.closest("#map"))return;if(innerWidth<=700&&canFS&&!fsOff&&!inFS())enterFS();},true));
     const fsChange=()=>{const f=$("fs");if(f)f.textContent=inFS()?"Minimizar":"Tela cheia";if(!inFS())fsOff=true;};
     document.addEventListener("fullscreenchange",fsChange);document.addEventListener("webkitfullscreenchange",fsChange);
     if($("fs"))$("fs").onclick=()=>{if(inFS()){fsOff=true;exitFS();}else{fsOff=false;enterFS();}};
@@ -304,7 +340,28 @@ map.on("load",async()=>{
       stopSpin();setList(false);fsOff=true;exitFS();$("off").hidden=false;
       try{window.close();}catch{}
     };
-    $("on").onclick=()=>{$("off").hidden=true;fsOff=false;spinning=true;$("spin").textContent="Girar: on";enterFS();$("start").hidden=false;startUI();};
+    $("on").onclick=()=>{$("off").hidden=true;fsOff=false;spinning=false;$("spin").textContent="Girar: off";enterFS();$("start").hidden=false;startUI();};
+
+    function paintFavMap(){const src=map.getSource("favs");if(src)src.setData({type:"FeatureCollection",features:favs.map(s=>({type:"Feature",geometry:{type:"Point",coordinates:[s.lon,s.lat]},properties:{id:s.id}}))});}
+
+    /* ===== Centraliza na região de onde veio o acesso (geolocalização por IP) ===== */
+    let moved=false; map.on("dragstart",()=>moved=true); map.on("zoomstart",e=>{if(e.originalEvent)moved=true;});
+    (async()=>{
+      const apis=[["https://ipwho.is/",d=>d.success!==false&&[d.longitude,d.latitude]],["https://ipapi.co/json/",d=>[d.longitude,d.latitude]]];
+      for(const [u,f] of apis){
+        try{
+          const c=new AbortController(),t=setTimeout(()=>c.abort(),3500);
+          const d=await(await fetch(u,{signal:c.signal})).json();clearTimeout(t);
+          const ll=f(d);
+          if(ll&&Number.isFinite(ll[0])&&Number.isFinite(ll[1])){HOME.center=ll;if(!selected&&!moved)map.easeTo({center:ll,zoom:HOME.zoom,duration:1500});return;}
+        }catch{}
+      }
+    })();
+
+    const UFN=["Acre","Alagoas","Amapá","Amazonas","Bahia","Ceará","Distrito Federal","Espírito Santo","Goiás","Maranhão","Mato Grosso","Mato Grosso do Sul","Minas Gerais","Pará","Paraíba","Paraná","Pernambuco","Piauí","Rio de Janeiro","Rio Grande do Norte","Rio Grande do Sul","Rondônia","Roraima","Santa Catarina","São Paulo","Sergipe","Tocantins"];
+    const UFS="AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" ");
+    const UFMAP=new Map();UFN.forEach((n,i)=>{UFMAP.set(norm(n),n);UFMAP.set(UFS[i].toLowerCase(),n);});
+    function canonState(cc,v){return cc==="BR"&&v?(UFMAP.get(norm(v))||v):v;}
 </script>
 </body>
 </html>
