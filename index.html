@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rádio pelo Globo — Protótipo</title>
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+  <style>
+    :root { color-scheme: dark; --panel: rgba(10,15,20,.88); --accent:#55d6c2; }
+    * { box-sizing: border-box; }
+    html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#071019; font-family:Arial, sans-serif; color:#f4f7f8; }
+    #map { position:absolute; inset:0; }
+    .topbar { position:absolute; z-index:3; top:18px; left:18px; padding:12px 16px; border:1px solid #ffffff22; border-radius:12px; background:var(--panel); backdrop-filter:blur(10px); box-shadow:0 8px 30px #0006; }
+    .topbar strong { display:block; font-size:15px; letter-spacing:.12em; }
+    .topbar small { display:block; margin-top:5px; color:#b8c5cc; font-size:11px; }
+    .tools { position:absolute; z-index:3; right:18px; top:18px; display:flex; flex-direction:column; gap:8px; }
+    button { color:#f4f7f8; background:var(--panel); border:1px solid #ffffff30; border-radius:10px; padding:10px 13px; cursor:pointer; backdrop-filter:blur(8px); }
+    button:hover { border-color:var(--accent); }
+    .bottom { position:absolute; z-index:3; left:50%; transform:translateX(-50%); bottom:18px; width:min(560px, calc(100% - 28px)); padding:14px 16px; border:1px solid #ffffff26; border-radius:15px; background:var(--panel); backdrop-filter:blur(12px); box-shadow:0 8px 35px #0008; }
+    .station-line { display:flex; align-items:center; gap:12px; min-width:0; }
+    .live-dot { width:10px; height:10px; flex:0 0 10px; border-radius:50%; background:#65727a; }
+    .live-dot.active { background:var(--accent); box-shadow:0 0 12px var(--accent); }
+    .station-info { min-width:0; flex:1; }
+    #stationName { font-weight:700; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    #stationLocation { margin-top:4px; color:#aebdc5; font-size:12px; }
+    #status { margin-top:9px; color:#aebdc5; font-size:11px; }
+    audio { width:100%; height:34px; margin-top:10px; }
+    .maplibregl-ctrl-bottom-right { bottom:112px; right:12px; }
+    .maplibregl-ctrl-group { background:#101820dd; }
+    .maplibregl-ctrl-group button { background-color:transparent; }
+    .maplibregl-popup-content { color:#172027; border-radius:9px; padding:10px 12px; font:13px Arial,sans-serif; }
+    .maplibregl-popup-close-button { color:#172027; }
+    @media (max-width:600px) {
+      .topbar { top:10px; left:10px; padding:10px 12px; }
+      .tools { top:10px; right:10px; }
+      .bottom { bottom:10px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div class="topbar">
+    <strong>RÁDIO PELO GLOBO</strong>
+    <small>Explore o planeta e escolha uma estação</small>
+  </div>
+  <div class="tools">
+    <button id="zoomIn" aria-label="Aumentar zoom">＋</button>
+    <button id="zoomOut" aria-label="Diminuir zoom">−</button>
+    <button id="home">Visão global</button>
+  </div>
+  <section class="bottom">
+    <div class="station-line">
+      <span class="live-dot" id="liveDot"></span>
+      <div class="station-info">
+        <div id="stationName">Selecione um ponto no globo</div>
+        <div id="stationLocation">As estações com coordenadas aparecerão no mapa.</div>
+      </div>
+      <button id="playBtn" disabled>Reproduzir</button>
+    </div>
+    <div id="status">Carregando estações do Radio Browser…</div>
+    <audio id="player" controls preload="none"></audio>
+  </section>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script>
+    // Chave pública do MapTiler fornecida pelo usuário.
+    const MAPTILER_KEY = "rLgPaOQamQB8vhc1pfC1";
+
+    const map = new maplibregl.Map({
+      container: "map",
+      style: `https://api.maptiler.com/maps/satellite/style.json?key=${MAPTILER_KEY}`,
+      center: [-51.18, -29.9], // região de Porto Alegre / Vale dos Sinos
+      zoom: 1.65,
+      minZoom: 1,
+      maxZoom: 16,
+      projection: "globe",
+      attributionControl: true
+    });
+
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
+
+    const player = document.getElementById("player");
+    const playBtn = document.getElementById("playBtn");
+    const nameEl = document.getElementById("stationName");
+    const locationEl = document.getElementById("stationLocation");
+    const statusEl = document.getElementById("status");
+    const liveDot = document.getElementById("liveDot");
+    let selectedStation = null;
+    let stations = [];
+
+    function setStatus(message) { statusEl.textContent = message; }
+
+    map.on("load", async () => {
+      map.setFog({
+        color: "rgb(8, 18, 30)",
+        "high-color": "rgb(25, 75, 105)",
+        "space-color": "rgb(2, 7, 16)",
+        "star-intensity": 0.18
+      });
+
+      map.addSource("stations", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+        cluster: true,
+        clusterMaxZoom: 5,
+        clusterRadius: 42
+      });
+
+      map.addLayer({
+        id: "station-clusters",
+        type: "circle",
+        source: "stations",
+        filter: ["has", "point_count"],
+        paint: {
+          "circle-color": "#1bbca8",
+          "circle-radius": ["step", ["get", "point_count"], 13, 10, 17, 30, 22, 80, 28],
+          "circle-opacity": 0.88,
+          "circle-stroke-color": "#d9fff8",
+          "circle-stroke-width": 1.5
+        }
+      });
+      map.addLayer({
+        id: "station-cluster-count",
+        type: "symbol",
+        source: "stations",
+        filter: ["has", "point_count"],
+        layout: { "text-field": ["get", "point_count_abbreviated"], "text-size": 11 },
+        paint: { "text-color": "#06221f" }
+      });
+      map.addLayer({
+        id: "station-points",
+        type: "circle",
+        source: "stations",
+        filter: ["!", ["has", "point_count"]],
+        paint: {
+          "circle-color": "#ffcf55",
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 3, 5, 5, 9, 7],
+          "circle-stroke-color": "#fff4cf",
+          "circle-stroke-width": 1.2,
+          "circle-opacity": 0.95
+        }
+      });
+
+      map.on("click", "station-clusters", (e) => {
+        const features = map.queryRenderedFeatures(e.point, { layers: ["station-clusters"] });
+        if (!features.length) return;
+        const clusterId = features[0].properties.cluster_id;
+        map.getSource("stations").getClusterExpansionZoom(clusterId, (err, zoom) => {
+          if (!err) map.easeTo({ center: features[0].geometry.coordinates, zoom: Math.min(zoom, 8) });
+        });
+      });
+
+      map.on("click", "station-points", (e) => {
+        const feature = e.features && e.features[0];
+        if (!feature) return;
+        const p = feature.properties;
+        selectStation({
+          name: p.name,
+          country: p.country,
+          state: p.state,
+          url: p.url,
+          lat: feature.geometry.coordinates[1],
+          lon: feature.geometry.coordinates[0]
+        });
+      });
+
+      for (const layer of ["station-clusters", "station-points"]) {
+        map.on("mouseenter", layer, () => map.getCanvas().style.cursor = "pointer");
+        map.on("mouseleave", layer, () => map.getCanvas().style.cursor = "");
+      }
+
+      await loadStations();
+    });
+
+    async function loadStations() {
+      // Busca estações populares que tenham latitude e longitude cadastradas.
+      const endpoint = "https://de1.api.radio-browser.info/json/stations/search?limit=1200&hidebroken=true&has_geo_info=true&order=clickcount&reverse=true";
+      try {
+        const response = await fetch(endpoint, { headers: { "Accept": "application/json" } });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const data = await response.json();
+        stations = data.filter(s =>
+          Number.isFinite(Number(s.geo_lat)) &&
+          Number.isFinite(Number(s.geo_long)) &&
+          s.url_resolved
+        );
+
+        const features = stations.map(s => ({
+          type: "Feature",
+          geometry: { type: "Point", coordinates: [Number(s.geo_long), Number(s.geo_lat)] },
+          properties: {
+            name: s.name || "Rádio sem nome",
+            country: s.country || "",
+            state: s.state || "",
+            url: s.url_resolved || s.url || ""
+          }
+        }));
+
+        map.getSource("stations").setData({ type: "FeatureCollection", features });
+        setStatus(`${features.length} estações com coordenadas carregadas. Aproxime o globo para explorar.`);
+      } catch (error) {
+        console.error(error);
+        setStatus("Não foi possível carregar o catálogo agora. Verifique a conexão e recarregue a página.");
+      }
+    }
+
+    function selectStation(station) {
+      selectedStation = station;
+      nameEl.textContent = station.name;
+      locationEl.textContent = [station.state, station.country].filter(Boolean).join(" · ") || "Localização informada pelo catálogo";
+      liveDot.classList.remove("active");
+      playBtn.disabled = !station.url;
+      playBtn.textContent = "Reproduzir";
+      setStatus("Estação selecionada. Pressione Reproduzir para sintonizar.");
+      map.easeTo({ center: [station.lon, station.lat], zoom: Math.max(map.getZoom(), 5.2), duration: 1200 });
+    }
+
+    playBtn.addEventListener("click", async () => {
+      if (!selectedStation || !selectedStation.url) return;
+      if (player.src !== selectedStation.url) player.src = selectedStation.url;
+      try {
+        await player.play();
+        playBtn.textContent = "Tocando";
+        liveDot.classList.add("active");
+        setStatus("Reproduzindo a transmissão da estação selecionada.");
+      } catch (error) {
+        setStatus("O navegador não conseguiu iniciar este stream. Tente outra estação.");
+      }
+    });
+
+    player.addEventListener("playing", () => liveDot.classList.add("active"));
+    player.addEventListener("pause", () => liveDot.classList.remove("active"));
+    player.addEventListener("error", () => setStatus("Falha ao reproduzir este stream. Algumas emissoras bloqueiam reprodução externa ou estão fora do ar."));
+
+    document.getElementById("zoomIn").addEventListener("click", () => map.zoomTo(map.getZoom() + 1, { duration: 350 }));
+    document.getElementById("zoomOut").addEventListener("click", () => map.zoomTo(map.getZoom() - 1, { duration: 350 }));
+    document.getElementById("home").addEventListener("click", () => map.easeTo({ center: [-51.18, -29.9], zoom: 1.65, pitch: 0, bearing: 0, duration: 900 }));
+  </script>
+</body>
+</html>
