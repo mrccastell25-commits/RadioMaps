@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#02070f">
 <title>RadioMaps — Rádio pelo Globo</title>
 <link href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css" rel="stylesheet">
 <style>
@@ -41,31 +45,62 @@ nav button.on{color:var(--g)}nav button span{display:block;font-size:20px;margin
 html,body{height:100dvh}
 @media(max-width:700px){
 #side{left:8px;right:8px;width:auto;top:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-height:62dvh}
-#panel{max-height:34dvh}
+#panel{display:none;max-height:46dvh}body.list #panel{display:flex}
 .top{top:calc(8px + env(safe-area-inset-top,0px));right:8px}
 .maplibregl-ctrl-bottom-right{display:none}
 .ctl button{font-size:24px;padding:8px 12px}nav button{padding:12px 4px}
 }
+#start[hidden]{display:none}
+#start{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;gap:10px;padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px));overflow:auto;background:repeating-linear-gradient(90deg,#6b3a14 0 14px,#7a4519 14px 30px,#5f3311 30px 44px)}
+.sh{display:flex;align-items:center;gap:12px;font-size:30px}.sh b{display:block;font-style:italic;font-size:30px;text-shadow:0 2px 4px #000}.sh i{display:block;font-size:14px;color:#ffd24a}
+.sb{background:#1d1d1d;border-radius:12px;border:2px solid #b8742b;overflow:hidden}.sb[hidden]{display:none}
+.bh{padding:10px 14px;font-size:18px;background:#2b2b2b}
+.bl{max-height:140px;overflow:auto;padding:6px}.bi{padding:12px;border-top:1px solid #ffffff1f;display:flex;justify-content:space-between;cursor:pointer}
+.bi.on{background:linear-gradient(#1f5fe0,#0b3fb8);border-radius:6px}
+.cb{display:flex;gap:8px;padding:8px}
+.cb button,.sa button{flex:1;padding:14px;border-radius:10px;border:1px solid #ffffff30;background:#333;color:#fff;font-size:17px;cursor:pointer}
+.cb button.on,.sa .blue{background:linear-gradient(#1f5fe0,#0b3fb8);box-shadow:0 0 10px #3b7bff}
+.sa{display:flex;gap:10px;margin-top:auto}.sa button{font-weight:700;padding:16px}.sa small{display:block;font-weight:400;font-size:12px}
+#sm{min-height:16px;font-size:13px;color:#ffd24a;text-align:center}
+.mobonly{display:none}
+@media(max-width:700px){.mobonly{display:inline-block}}
+#lst{font-size:14px!important}
+#off{position:absolute;inset:0;z-index:20;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#aaa;font-size:18px}
+#off[hidden]{display:none}
+#off button{padding:14px 28px;border-radius:30px;border:0;background:var(--g);color:#06150d;font-size:18px;font-weight:700;cursor:pointer}
+@media(max-width:700px){.top{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 16px)}.top button{font-size:12px;padding:8px 10px}}
+.sbar{display:flex;gap:8px;margin:12px 0 4px}.sbar #q{flex:1;width:auto;margin:0}
+#qb{padding:10px 16px;border:0;border-radius:8px;background:var(--g);color:#06150d;font-weight:700;cursor:pointer}
 </style>
 </head>
 <body>
 <div id="map"></div>
-<div class="top"><button id="home">Visão global</button><button id="spin">Girar: on</button></div>
+<div id="start" hidden>
+ <div class="sh"><span>📻</span><div><b>RadioMaps</b><i>Música sempre com você</i></div></div>
+ <div class="sb"><div class="bh">🌐 Escolha um País</div><div class="cb"><button id="c-br" class="on">🇧🇷 Brasil</button><button id="c-ot">🌐 Outro País</button></div></div>
+ <div class="sb" id="b-country" hidden></div>
+ <div class="sb" id="b-state"></div>
+ <div class="sb" id="b-city"></div>
+ <div class="sa"><button id="loc">📍 Minha Localização<small>Rádios próximas</small></button><button id="go" class="blue">🔍 Buscar Rádios</button></div>
+ <div id="sm"></div>
+</div>
+<div class="top"><button id="startBtn" class="mobonly">Início</button><button id="home">Visão global</button><button id="spin">Girar: on</button><button id="fs" class="mobonly">Tela cheia</button><button id="pwr" class="mobonly">⏻ Sair</button></div>
 <div id="side">
  <div id="panel">
   <div id="ph"><div class="av" id="av">♪</div><div class="t"><div id="pt">RadioMaps</div><div id="ps">Explore o globo</div></div><div id="clock"></div></div>
   <div id="views">
    <div id="v-explore"><div class="msg">Carregando estações…</div></div>
    <div id="v-fav" hidden></div>
-   <div id="v-search" hidden><input id="q" placeholder="Buscar rádio pelo nome…" autocomplete="off"><div id="sr"></div></div>
+   <div id="v-search" hidden><div class="sbar"><input id="q" type="search" enterkeyhint="search" placeholder="Buscar rádio pelo nome…" autocomplete="off"><button id="qb">Buscar</button></div><div id="sr"></div></div>
   </div>
   <nav><button data-t="explore" class="on"><span>◯</span>Explorar</button><button data-t="fav"><span>♡</span>Favoritos</button><button data-t="search"><span>⌕</span>Buscar</button></nav>
  </div>
  <div id="player">
   <div class="pl"><div class="lg" id="lg">♪</div><div style="min-width:0;flex:1"><div id="pn">Escolha uma estação</div><div id="pl2">Clique num ponto do mapa</div></div><button id="fav" aria-label="Favoritar" style="background:none;border:0;color:var(--tx);font-size:22px;cursor:pointer">♡</button></div>
-  <div class="ctl"><button id="prev" aria-label="Anterior">⏮</button><button id="pp" aria-label="Tocar/Pausar">▶</button><button id="next" aria-label="Próxima">⏭</button><input id="vol" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Volume"></div>
+  <div class="ctl"><button id="prev" aria-label="Anterior">⏮</button><button id="pp" aria-label="Tocar/Pausar">▶</button><button id="next" aria-label="Próxima">⏭</button><button id="lst" class="mobonly" aria-label="Mostrar ou esconder a lista de estações">☰ Lista</button><input id="vol" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Volume"></div>
  </div>
 </div>
+<div id="off" hidden><div>📻 RadioMaps desligado</div><button id="on">Ligar</button></div>
 <audio id="audio" preload="none"></audio>
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
 <script>
@@ -114,16 +149,16 @@ map.on("load",async()=>{
       const byId = new Map();
       for (const s of parts.flat()) byId.set(s.stationuuid, s);
       return { source: "Radio Browser", list: [...byId.values()].map(s => ({
-        id: s.stationuuid, name: s.name, city: "", state: s.state, country: s.country,
+        id: s.stationuuid, name: s.name, city: "", state: s.state, country: s.country, cc: s.countrycode,
         lat: Number(s.geo_lat), lon: Number(s.geo_long), logo: s.favicon, url: s.url_resolved
       })) };
     }
     async function loadStations(){
       try{
         let res; try{ if(!RADIOMAPS_API) throw 0; res=await fetchFromRadioMaps(); } catch{ res=await fetchFromRadioBrowser(); }
-        stations=res.list.filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lon)&&s.url).map(s=>({id:s.id||s.url,name:s.name||"Rádio sem nome",city:s.city||"",state:s.state||"",country:s.country||"",lat:s.lat,lon:s.lon,logo:s.logo||"",url:s.url}));
+        stations=res.list.filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lon)&&s.url).map(s=>({id:s.id||s.url,name:s.name||"Rádio sem nome",city:s.city||"",state:s.state||"",country:s.country||"",cc:s.cc||"",lat:s.lat,lon:s.lon,logo:s.logo||"",url:s.url}));
         map.getSource("stations").setData({type:"FeatureCollection",features:stations.map((s,i)=>({type:"Feature",geometry:{type:"Point",coordinates:[s.lon,s.lat]},properties:{i}}))});
-        $("v-explore").innerHTML='<div class="msg">'+stations.length+' estações carregadas. Gire o globo e aproxime para ver as rádios da região.</div>';
+        startUI();$("v-explore").innerHTML='<div class="msg">'+stations.length+' estações carregadas. Gire o globo e aproxime para ver as rádios da região.</div>';
       }catch(e){console.error(e);$("v-explore").innerHTML='<div class="msg">Não foi possível carregar o catálogo. Recarregue a página.</div>';}
     }
 
@@ -153,8 +188,18 @@ map.on("load",async()=>{
       for(const t of["explore","fav","search"])$("v-"+t).hidden=t!==b.dataset.t;
       if(b.dataset.t==="fav")renderFav();
     });
-    $("q").oninput=e=>{const q=e.target.value.trim().toLowerCase(),o=$("sr");o.replaceChildren();if(q.length<2)return;
-      stations.filter(s=>s.name.toLowerCase().includes(q)).slice(0,50).forEach(s=>o.append(row(s,[s.state,s.country].filter(Boolean).join(" · "))));};
+    const norm=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+    function doSearch(){
+      const q=norm($("q").value.trim()),o=$("sr");o.replaceChildren();$("q").blur();
+      if(q.length<2){o.append(el("div","msg","Digite pelo menos 2 letras."));return;}
+      if(!stations.length){o.append(el("div","msg","As estações ainda estão carregando."));return;}
+      const r=stations.filter(s=>norm(s.name).includes(q));
+      if(!r.length){o.append(el("div","msg","Nenhuma rádio encontrada para “"+$("q").value.trim()+"”."));return;}
+      o.append(el("div","msg",r.length+(r.length>50?" resultados (mostrando 50)":" resultado(s)")));
+      r.slice(0,50).forEach(s=>o.append(row(s,[s.state,s.country].filter(Boolean).join(" · "))));
+    }
+    $("qb").onclick=doSearch;
+    $("q").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();doSearch();}};
 
     /* ===== Favoritos ===== */
     let favs=[]; try{favs=JSON.parse(localStorage.getItem("radiomaps:favs")||"[]");}catch{}
@@ -166,6 +211,7 @@ map.on("load",async()=>{
 
     /* ===== Seleção: voa até a estação e toca ===== */
     function selectStation(s){
+      if(innerWidth<=700)setList(false);
       selected=s; stopSpin();
       map.getSource("sel").setData({type:"Point",coordinates:[s.lon,s.lat]});
       $("pn").textContent=s.name; $("pl2").textContent=[s.city,s.state,s.country].filter(Boolean).join(", ")||"—";
@@ -173,10 +219,16 @@ map.on("load",async()=>{
       map.flyTo({center:[s.lon,s.lat],zoom:14,pitch:40,curve:1.7,speed:.7,essential:true,padding:innerWidth>700?{left:420}:{bottom:$("side").offsetHeight+16}});
       play(s);
     }
+    const SIL="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
+    let unlocked=false; // celulares só liberam o áudio após um toque: "destrava" o player no 1º toque
+    const unlock=()=>{if(unlocked)return;unlocked=true;audio.src=SIL;audio.play().catch(()=>{});};
+    ["touchend","pointerup","click"].forEach(ev=>addEventListener(ev,unlock,true));
     function play(s){
-      audio.src=s.url; $("pl2").textContent="Sintonizando…";
-      audio.play().then(()=>$("pl2").textContent=[s.city,s.state,s.country].filter(Boolean).join(", ")||"Ao vivo")
-        .catch(()=>$("pl2").textContent="Não foi possível tocar este stream. Tente outra.");
+      let u=s.url; if(location.protocol==="https:"&&u.startsWith("http:"))u=u.replace("http:","https:");
+      audio.src=u; audio.load(); $("pl2").textContent="Sintonizando…";
+      const place=[s.city,s.state,s.country].filter(Boolean).join(", ")||"Ao vivo";
+      audio.play().then(()=>$("pl2").textContent=place)
+        .catch(e=>$("pl2").textContent="Não tocou ("+(e.name||"erro")+"). Toque em ▶ ou tente outra.");
     }
     audio.volume=.8; $("vol").oninput=e=>audio.volume=e.target.value;
     audio.onplaying=()=>$("pp").textContent="⏸"; audio.onpause=()=>$("pp").textContent="▶";
@@ -193,6 +245,65 @@ map.on("load",async()=>{
     map.on("moveend",()=>{if(!spinning&&!map.isMoving())refresh(map.getCenter());});
     $("spin").onclick=()=>{spinning=!spinning;$("spin").textContent="Girar: "+(spinning?"on":"off");};
     $("home").onclick=()=>map.easeTo({...HOME,pitch:0,bearing:0,padding:{left:0},duration:1000});
+
+    /* ===== Tela inicial (celular): país → estado → cidade ===== */
+    const st={cc:"BR",state:"",city:"",other:false}, dn=new Intl.DisplayNames(["pt-BR"],{type:"region"});
+    const cn=c=>{try{return dn.of(c)||c;}catch{return c;}};
+    const uniq=(arr,k)=>{const m=new Map();arr.forEach(x=>{if(x[k])m.set(x[k],(m.get(x[k])||0)+1);});return[...m].sort((a,b)=>b[1]-a[1]).map(x=>x[0]);};
+    function box(id,title,items,sel,pick,empty){const b=$(id);b.replaceChildren(el("div","bh",title));const l=el("div","bl");
+      if(!items.length)l.append(el("div","msg",empty));
+      items.forEach(it=>{const r=el("div","bi"+(it.v===sel?" on":""));r.append(el("span","",it.t));if(it.v===sel)r.append(el("b","","✓"));r.onclick=()=>pick(it.v);l.append(r);});b.append(l);}
+    function startUI(){
+      $("c-br").classList.toggle("on",!st.other);$("c-ot").classList.toggle("on",st.other);
+      $("b-country").hidden=!st.other;
+      if(st.other)box("b-country","Escolha um País",uniq(stations,"cc").map(c=>({v:c,t:cn(c)})),st.cc,v=>{st.cc=v;st.state=st.city="";startUI();},"Carregando…");
+      const inC=stations.filter(x=>x.cc===st.cc);
+      box("b-state","Escolha um Estado / Região",uniq(inC,"state").map(v=>({v,t:v})),st.state,v=>{st.state=v;st.city="";startUI();},stations.length?"Sem estados cadastrados":"Carregando…");
+      const inS=inC.filter(x=>!st.state||x.state===st.state);
+      box("b-city","Escolha uma Cidade",uniq(inS,"city").map(v=>({v,t:v})),st.city,v=>{st.city=v;startUI();},"Cidades virão do backend (campo city).");
+    }
+    $("c-br").onclick=()=>{st.other=false;st.cc="BR";st.state=st.city="";startUI();};
+    $("c-ot").onclick=()=>{st.other=true;startUI();};
+    const closeStart=()=>{$("start").hidden=true;};
+    $("startBtn").onclick=()=>{$("start").hidden=false;startUI();};
+    $("go").onclick=()=>{
+      let l=stations.filter(x=>x.cc===st.cc);if(st.state)l=l.filter(x=>x.state===st.state);if(st.city)l=l.filter(x=>x.city===st.city);
+      if(!l.length){$("sm").textContent="Nenhuma rádio encontrada para essa escolha.";return;}
+      const b=new maplibregl.LngLatBounds();l.forEach(x=>b.extend([x.lon,x.lat]));
+      stopSpin();closeStart();$("sm").textContent="";
+      map.fitBounds(b,{padding:{top:70,left:30,right:30,bottom:$("side").offsetHeight+30},maxZoom:st.city?11:7,duration:2200,essential:true});
+    };
+    $("loc").onclick=()=>{
+      if(!navigator.geolocation){$("sm").textContent="Seu navegador não permite localização.";return;}
+      $("sm").textContent="Obtendo localização…";
+      navigator.geolocation.getCurrentPosition(p=>{
+        stopSpin();closeStart();$("sm").textContent="";
+        map.flyTo({center:[p.coords.longitude,p.coords.latitude],zoom:8,pitch:0,curve:1.6,speed:.8,essential:true,padding:{bottom:$("side").offsetHeight+16}});
+      },()=>{$("sm").textContent="Não foi possível obter a localização (exige https ou localhost e permissão).";},{timeout:10000});
+    };
+    if(innerWidth<=700){$("start").hidden=false;startUI();}
+
+    /* ===== Celular: lista recolhível, tela cheia e desligar ===== */
+    function setList(on){document.body.classList.toggle("list",on);$("lst").textContent=on?"✕ Lista":"☰ Lista";}
+    $("lst").onclick=()=>setList(!document.body.classList.contains("list"));
+    const FSE=document.documentElement, canFS=!!(FSE.requestFullscreen||FSE.webkitRequestFullscreen);
+    const inFS=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+    const enterFS=()=>{try{const r=(FSE.requestFullscreen||FSE.webkitRequestFullscreen).call(FSE);r&&r.catch&&r.catch(()=>{});}catch{}};
+    const exitFS=()=>{try{const r=(document.exitFullscreen||document.webkitExitFullscreen).call(document);r&&r.catch&&r.catch(()=>{});}catch{}};
+    let fsOff=false;
+    if(!canFS)$("fs").remove(); // iPhone/Safari: sem tela cheia na web (use "Adicionar à Tela de Início")
+    ["pointerup","click"].forEach(ev=>addEventListener(ev,()=>{if(innerWidth<=700&&canFS&&!fsOff&&!inFS())enterFS();},true));
+    const fsChange=()=>{const f=$("fs");if(f)f.textContent=inFS()?"Minimizar":"Tela cheia";if(!inFS())fsOff=true;};
+    document.addEventListener("fullscreenchange",fsChange);document.addEventListener("webkitfullscreenchange",fsChange);
+    if($("fs"))$("fs").onclick=()=>{if(inFS()){fsOff=true;exitFS();}else{fsOff=false;enterFS();}};
+    $("pwr").onclick=()=>{
+      audio.pause();audio.removeAttribute("src");audio.load();
+      selected=null;$("pn").textContent="Escolha uma estação";$("pl2").textContent="Clique num ponto do mapa";
+      map.getSource("sel").setData({type:"FeatureCollection",features:[]});
+      stopSpin();setList(false);fsOff=true;exitFS();$("off").hidden=false;
+      try{window.close();}catch{}
+    };
+    $("on").onclick=()=>{$("off").hidden=true;fsOff=false;spinning=true;$("spin").textContent="Girar: on";enterFS();$("start").hidden=false;startUI();};
 </script>
 </body>
 </html>
