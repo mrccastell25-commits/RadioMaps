@@ -123,8 +123,8 @@ map.on("load",async()=>{
   map.addLayer({id:"cl",type:"circle",source:"stations",filter:["has","point_count"],paint:{"circle-color":"#00d36a","circle-radius":["step",["get","point_count"],10,10,14,50,19,200,25],"circle-opacity":.85}});
   map.addLayer({id:"cl-n",type:"symbol",source:"stations",filter:["has","point_count"],layout:{"text-field":["get","point_count_abbreviated"],"text-size":12,"text-allow-overlap":true},paint:{"text-color":"#06150d"}});
   map.addLayer({id:"pt",type:"circle",source:"stations",filter:["!",["has","point_count"]],paint:{"circle-color":"#00e676","circle-radius":["interpolate",["linear"],["zoom"],1,2,5,3.5,9,5,14,7],"circle-opacity":.95}});
-  map.addLayer({id:"ring",type:"circle",source:"sel",paint:{"circle-radius":20,"circle-color":"rgba(0,0,0,0)","circle-stroke-color":"#00d36a","circle-stroke-width":2.5}});
-  map.addLayer({id:"dot",type:"circle",source:"sel",paint:{"circle-radius":2.5,"circle-color":"#fff"}});
+  map.addLayer({id:"ring",type:"circle",source:"sel",paint:{"circle-radius":20,"circle-color":"rgba(0,0,0,0)","circle-stroke-color":"#ff2d3d","circle-stroke-width":3}});
+  map.addLayer({id:"dot",type:"circle",source:"sel",paint:{"circle-radius":3.5,"circle-color":"#ff2d3d","circle-stroke-color":"#fff","circle-stroke-width":1.5}});
   map.on("click","cl",async e=>{const f=e.features[0];stopSpin();const z=await map.getSource("stations").getClusterExpansionZoom(f.properties.cluster_id);map.easeTo({center:f.geometry.coordinates,zoom:Math.min(z,9)});});
   map.on("click","pt",e=>{const s=stations[e.features[0].properties.i];if(s)selectStation(s);});
   for(const l of["cl","pt"]){map.on("mouseenter",l,()=>map.getCanvas().style.cursor="pointer");map.on("mouseleave",l,()=>map.getCanvas().style.cursor="");}
