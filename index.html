@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -44,8 +44,8 @@ nav button.on{color:var(--g)}nav button span{display:block;font-size:20px;margin
 .maplibregl-ctrl-bottom-right{bottom:20px}
 html,body{height:100dvh}
 @media(max-width:700px){
-#side{left:8px;right:8px;width:auto;top:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-height:62dvh}
-#panel{display:none;max-height:46dvh}body.list #panel{display:flex}
+#side{left:8px;right:8px;width:auto;top:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px) + var(--kb,0px));max-height:min(62dvh,calc(var(--vvh,100dvh) - 80px))}
+#panel{display:none;max-height:min(46dvh,calc(var(--vvh,100dvh) - 220px))}body.list #panel{display:flex}
 .top{top:calc(64px + env(safe-area-inset-top,0px));right:8px}
 .maplibregl-ctrl-bottom-right{display:none}
 .ctl button{font-size:24px;padding:8px 12px}nav button{padding:12px 4px}
@@ -120,6 +120,16 @@ body.intro #startBtn{left:50%;transform:translateX(-50%);top:auto;bottom:9%;padd
 #enter:disabled{opacity:.6;cursor:default;box-shadow:none}
 #splash.playing .sc{opacity:0;pointer-events:none;transition:opacity .6s}
 @media(max-width:700px){#splash video{display:none}}
+.lnk{background:none;border:0;color:var(--mut);font-size:12px;text-decoration:underline;cursor:pointer;padding:6px 4px}
+@media(max-width:700px){
+#splash{align-items:center}#splash .sc{padding:0 20px}#splash .sc b,#splash .sc i{display:none}
+#hero{top:calc(8% + env(safe-area-inset-top,0px))}
+.top{left:8px;right:8px;max-width:none;flex-wrap:nowrap;justify-content:center;gap:6px}
+.top button{flex:0 1 auto;font-size:15px;padding:11px 12px;min-width:0}
+.ctl{gap:8px}#lst,#rnd{padding:9px 12px!important}
+}
+#sug{display:flex;gap:8px;margin:0 0 6px}#sug[hidden]{display:none}
+@keyframes blink{50%{opacity:.15}}.blink{animation:blink .8s ease-in-out infinite;color:#ff6b6b!important}
 </style>
 </head>
 <body>
@@ -142,13 +152,13 @@ body.intro #startBtn{left:50%;transform:translateX(-50%);top:auto;bottom:9%;padd
   <div id="views">
    <div id="v-explore"><div class="msg">Carregando estações…</div></div>
    <div id="v-fav" hidden></div>
-   <div id="v-search" hidden><div class="sbar"><input id="q" type="search" enterkeyhint="search" placeholder="Buscar rádio pelo nome…" autocomplete="off"><button id="qb">Buscar</button><button id="nw">News</button></div><div id="sr"></div></div>
+   <div id="v-search" hidden><div class="sbar"><input id="q" type="search" enterkeyhint="search" placeholder="Buscar rádio pelo nome…" autocomplete="off"><button id="qb">Buscar</button></div><div id="sug" hidden><button id="nw">News</button></div><button id="rst" class="lnk"></button><div id="sr"></div></div>
   </div>
   <nav><button data-t="explore" class="on"><span>◯</span>Explorar</button><button data-t="fav"><span>♡</span>Favoritos</button><button data-t="search"><span>⌕</span>Buscar</button></nav>
  </div>
  <div id="player">
   <div class="pl"><div class="lg" id="lg">♪</div><div style="min-width:0;flex:1"><div id="pn">Escolha uma estação</div><div id="pl2">Clique num ponto do mapa</div></div><button id="fav" aria-label="Favoritar" style="background:none;border:0;color:var(--tx);font-size:22px;cursor:pointer">♡</button></div>
-  <div class="ctl"><button id="prev" aria-label="Anterior">⏮</button><button id="pp" aria-label="Tocar/Pausar">▶</button><button id="next" aria-label="Próxima">⏭</button><button id="lst" aria-label="Mostrar ou esconder a lista de estações">☰ Lista</button><button id="rnd" aria-label="Sortear uma rádio">🎲 Sortear</button><input id="vol" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Volume"></div>
+  <div class="ctl"><button id="prev" aria-label="Anterior">⏮</button><button id="pp" aria-label="Tocar/Pausar">▶</button><button id="next" aria-label="Próxima">⏭</button><button id="lst" aria-label="Mostrar ou esconder a lista de estações">☰ Lista</button><button id="rnd" aria-label="Sortear uma rádio">🎲 Sortear</button><input id="vol" type="range" min="0" max="1" step="0.01" value="0.2" aria-label="Volume"></div>
  </div>
 </div>
 <div id="off" hidden><div>📻 RadioMaps desligado</div><button id="on">Ligar</button></div>
@@ -174,8 +184,8 @@ let intro=true; document.body.classList.add("intro");
 const noPad={top:0,bottom:0,left:0,right:0};
 const exitIntro=()=>{if(!intro)return;intro=false;document.body.classList.remove("intro");if(!bgm.paused)fadeTo(bgm,0,800,()=>bgm.pause());};
 const introView=c=>{ // desktop: globo grande e inclinado (como o botão 3D); celular: metade de cima
-  const D=innerWidth>700,R=D?Math.max(Math.min(innerWidth*.62,innerHeight*.8),innerWidth*.38):Math.min(innerWidth*.95,innerHeight*.8),z0=Math.log2(R/81.5);
-  return{center:c,zoom:D?Math.max(1.6,z0-.4):Math.max(.9,z0),pitch:D?62:0,bearing:0,padding:D?{top:0,bottom:0,left:0,right:0}:{top:innerHeight*.95,bottom:0,left:0,right:0}};};
+  const D=innerWidth>700,R=D?Math.max(Math.min(innerWidth*.62,innerHeight*.8),innerWidth*.44):Math.min(innerWidth*1.05,innerHeight*.55),z0=Math.log2(R/81.5);
+  return{center:c,zoom:D?Math.max(1.6,z0-.15):Math.max(.9,z0),pitch:D?62:0,bearing:0,padding:D?{top:0,bottom:0,left:0,right:0}:{top:innerHeight*.6,bottom:0,left:0,right:0}};};
 map.jumpTo(introView([HOME.center[0],HOME.center[1]*(innerWidth>700?.6:.3)]));
 addEventListener("resize",()=>{if(intro)map.jumpTo(introView(map.getCenter()));});
 map.touchPitch.disable();map.touchZoomRotate.disableRotation();
@@ -261,13 +271,13 @@ map.on("load",async()=>{
       order=[...here,...rest].map(x=>x[1]);view={place,here,rest};render();
     }
     function render(){
-      if(!view)return;const {place,here,rest}=view,pName=place.city||place.state||place.country||"Perto daqui";
+      if(!view)return;const {place,here,rest}=view,pName=place.city||place.state||(place.cc?cn(place.cc):place.country)||"Perto daqui";
       $("pt").textContent=pName;$("ps").textContent=[place.state&&place.city?place.state:"",place.country].filter(Boolean).join(" · ")||"—";
       setImg($("av"),{name:pName});clock(place.lon);
       const v=$("v-explore");v.replaceChildren();const sub=s=>[s.city,s.state,s.country].filter(Boolean).join(" · ")+(s.approx?" · local aproximado":"");
       if(selected){v.append(el("h2","","Tocando agora"),row(selected,sub(selected),navCtx));}
       const other=x=>!selected||x[1].id!==selected.id;
-      v.append(el("h2","","Estações em "+pName));here.filter(other).forEach(x=>v.append(row(x[1],sub(x[1]))));
+      v.append(el("h2","","Estações "+inP(pName)));here.filter(other).forEach(x=>v.append(row(x[1],sub(x[1]))));
       const rs=rest.filter(other);if(rs.length){v.append(el("h2","","Seleções da área"));rs.forEach(x=>v.append(row(x[1],[x[1].state||x[1].country,Math.round(x[0])+" km"].join(" · "))));}
     }
     let tzLon=0; function clock(lon){if(lon!=null)tzLon=lon;$("clock").textContent=new Date(Date.now()+Math.round(tzLon/15)*36e5).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",timeZone:"UTC"});}
@@ -309,27 +319,28 @@ map.on("load",async()=>{
       map.getSource("sel").setData({type:"Point",coordinates:[s.lon,s.lat]});
       $("pn").textContent=s.name; $("pl2").textContent=[s.city,s.state,s.country].filter(Boolean).join(", ")||"—";
       setImg($("lg"),s); paintFav(); skipRef=true; if(order.some(x=>x.id===s.id)||(filterActive&&filtList.some(x=>x.id===s.id)))render(); else{filterActive=false;refresh({lat:s.lat,lng:s.lon});} $("views").scrollTop=0;
-      if(!deferFly)flySel(s);
+      if(deferFly!=="tune")camBefore={center:map.getCenter(),zoom:map.getZoom(),pitch:map.getPitch(),bearing:map.getBearing(),padding:map.getPadding()};
+      selAt=Date.now();flySel(s,deferFly==="tune");
       play(s);
     }
     const SIL="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
     let unlocked=false; // celulares só liberam o áudio após um toque: "destrava" o player no 1º toque
     const unlock=()=>{if(unlocked)return;unlocked=true;audio.src=SIL;audio.play().catch(()=>{});};
     ["touchend","pointerup","click"].forEach(ev=>addEventListener(ev,unlock,true));
-    function play(s){
-      let u=s.url; if(location.protocol==="https:"&&u.startsWith("http:"))u=u.replace("http:","https:");
+    function play(s,retry){
+      let u=s.url; if(location.protocol==="https:"&&u.startsWith("http:"))u=u.replace("http:","https:");curSrc=new URL(u,location.href).href;
       if(hlsObj){hlsObj.destroy();hlsObj=null;}
       if(/\.m3u8(\?|$)/i.test(u)&&window.Hls&&Hls.isSupported()){hlsObj=new Hls();hlsObj.loadSource(u);hlsObj.attachMedia(audio);hlsObj.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal)failStation(s);});}
       else{audio.src=u; audio.load();}
-      $("pl2").textContent="Sintonizando…";
-      started=false;clearTimeout(watch);watch=setTimeout(()=>{if(!started)failStation(s);},25000);
+      $("pl2").classList.remove("blink");$("pl2").textContent="Sintonizando…";
+      started=false;clearTimeout(watch);watch=setTimeout(()=>{if(!started)failStation(s);},retry?12000:25000);
       const place=[s.city,s.state,s.country].filter(Boolean).join(", ")||"Ao vivo";
       audio.play().then(()=>$("pl2").textContent=place)
-        .catch(e=>{if(e.name==="NotSupportedError")return failStation(s);if(e.name!=="AbortError")$("pl2").textContent="Não tocou ("+(e.name||"erro")+"). Toque em ▶ ou tente outra.";});
+        .catch(e=>{if(e.name==="NotSupportedError"&&!hlsObj)return failStation(s);if(e.name!=="AbortError")$("pl2").textContent="Não tocou ("+(e.name||"erro")+"). Toque em ▶ ou tente outra.";});
     }
-    audio.volume=.8; $("vol").oninput=e=>audio.volume=e.target.value;
+    audio.volume=.2; $("vol").oninput=e=>audio.volume=e.target.value;
     audio.onplaying=()=>$("pp").textContent="⏸"; audio.onpause=()=>$("pp").textContent="▶";
-    audio.onerror=()=>{if(selected&&audio.src&&!audio.src.startsWith("data:"))failStation(selected);};
+    audio.onerror=()=>{if(!selected||hlsObj||!curSrc||audio.src!==curSrc)return;failStation(selected);};
     $("pp").onclick=()=>{if(!selected)return;audio.paused?play(selected):audio.pause();};
     const poolFor=()=>{
       if(navCtx==="search"&&searchRes.length)return searchRes;
@@ -349,9 +360,9 @@ map.on("load",async()=>{
       try{
         for(let n=0;n<8;n++){
           const r=next();if(!r)break;
-          selectStation(r,true);
+          selectStation(r,"tune");
           const res=await waitStart(r,9000);
-          if(res==="ok"){flySel(r);return;}
+          if(res==="ok")return;
           if(res==="abort")return;
         }
         $("pl2").textContent="Não encontrei uma rádio no ar agora. Tente de novo.";
@@ -361,7 +372,7 @@ map.on("load",async()=>{
       tuneFirst(()=>{for(let k=0;k<L.length;k++){i=((i<0?(d>0?-1:L.length):i)+d+L.length)%L.length;if(!dead(L[i]))return L[i];}return null;});};
     $("rnd").onclick=()=>{
       if(tuning)return;
-      const L=(selected||navCtx==="search")?poolFor():(filterActive&&filtList.length?filtList:stations);if(!L.length)return;
+      const L=stations;if(!L.length)return;
       tuneFirst(()=>{for(let k=0;k<20;k++){const r=L[Math.floor(Math.random()*L.length)];if(!dead(r)&&(!selected||r.id!==selected.id))return r;}return null;});
     };
     $("next").onclick=()=>step(1); $("prev").onclick=()=>step(-1);
@@ -415,7 +426,7 @@ map.on("load",async()=>{
       filterActive=true;order=ttl;view={place:{city:st.city,state:st.city?st.state:(st.state||""),country:cn(st.cc),lon:l.reduce((a,x)=>a+x.lon,0)/l.length},here:ttl.map(x=>[0,x]),rest:[]};render();
       const bb=new maplibregl.LngLatBounds([q(lons,lo),q(lats,lo)],[q(lons,hi),q(lats,hi)]);
       moved=true;exitIntro();stopSpin();closeStart();$("sm").textContent="";
-      map.jumpTo({pitch:0,bearing:0});skipRef=true;
+      map.jumpTo({pitch:0,bearing:0,padding:noPad});skipRef=true;
       map.fitBounds(bb,{padding:(()=>{const v=viewPad(70);return{top:v.top,left:v.left+30,right:30,bottom:v.bottom+30};})(),maxZoom:st.city?11:(st.state?7:5),duration:2200,essential:true});
     };
     const goLoc=(lon,lat)=>{moved=true;exitIntro();stopSpin();closeStart();filterActive=false;$("sm").textContent="";
@@ -430,7 +441,7 @@ map.on("load",async()=>{
     
 
     /* ===== Celular: lista recolhível, tela cheia e desligar ===== */
-    function setList(on){document.body.classList.toggle("list",on);$("lst").textContent=on?"✕ Lista":"☰ Lista";}
+    function setList(on){document.body.classList.toggle("list",on);$("lst").textContent=innerWidth<=700?(on?"✕":"☰"):(on?"✕ Lista":"☰ Lista");}
     $("lst").onclick=()=>setList(!document.body.classList.contains("list"));
     const FSE=document.documentElement, canFS=!!(FSE.requestFullscreen||FSE.webkitRequestFullscreen);
     const inFS=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
@@ -439,7 +450,7 @@ map.on("load",async()=>{
     let fsOff=false;
     if(!canFS)$("fs").remove(); // iPhone/Safari: sem tela cheia na web (use "Adicionar à Tela de Início")
     ["pointerup","click"].forEach(ev=>addEventListener(ev,e=>{if(e.target&&e.target.closest&&e.target.closest("#map"))return;if(innerWidth<=700&&canFS&&!fsOff&&!inFS())enterFS();},true));
-    const fsChange=()=>{const f=$("fs");if(inFS()){try{screen.orientation.lock("portrait").catch(()=>{});}catch{}}if(f)f.textContent=inFS()?"Minimizar":"Tela cheia";if(!inFS())fsOff=true;};
+    const fsChange=()=>{const f=$("fs");if(inFS()){try{screen.orientation.lock("portrait").catch(()=>{});}catch{}}if(f)f.textContent=innerWidth<=700?(inFS()?"⤡":"⛶"):(inFS()?"Minimizar":"Tela cheia");if(!inFS())fsOff=true;};
     document.addEventListener("fullscreenchange",fsChange);document.addEventListener("webkitfullscreenchange",fsChange);
     if($("fs"))$("fs").onclick=()=>{if(inFS()){fsOff=true;exitFS();}else{fsOff=false;enterFS();}};
     $("pwr").onclick=()=>{
@@ -484,7 +495,7 @@ map.on("load",async()=>{
     try{bad=JSON.parse(localStorage.getItem("radiomaps:bad")||"{}");}catch{}
     const isBad=id=>bad[id]&&Date.now()-bad[id]<864e5; // lembra por 24 h
     function markBad(id){bad[id]=Date.now();try{localStorage.setItem("radiomaps:bad",JSON.stringify(bad));}catch{}}
-    audio.addEventListener("playing",()=>{started=true;clearTimeout(watch);});
+    audio.addEventListener("playing",()=>{started=true;clearTimeout(watch);if(selected)selected._try=0;});
     function okStream(s){
       const t=Date.parse(s.lastcheckoktime_iso8601||"");if(t&&Date.now()-t>30*864e5)return false; // sem sucesso há mais de 30 dias
       if(Number(s.hls)===1&&!(window.Hls&&Hls.isSupported())&&!document.createElement("audio").canPlayType("application/vnd.apple.mpegurl"))return false;
@@ -496,8 +507,10 @@ map.on("load",async()=>{
     }
     function failStation(s){
       if(!selected||selected.id!==s.id||!navigator.onLine)return;
-      clearTimeout(watch);audio.pause();markBad(s.id);markBad(urlKey(s));
-      $("pl2").textContent="Rádio indisponível no momento — removida da lista.";
+      if(!s._try){s._try=1;$("pl2").textContent="Tentando novamente…";play(s,true);return;}
+      clearTimeout(watch);audio.pause();markBad(s.id);markBad(urlKey(s));updRst();
+      $("pl2").textContent="Estação fora do ar";$("pl2").classList.add("blink");setTimeout(()=>$("pl2").classList.remove("blink"),4000);
+      if(!tuning&&camBefore&&lastAct<=selAt&&Date.now()-selAt<10000)map.easeTo({...camBefore,duration:900}); // não deixa o mapa em um ponto sem rádio
       selected=null;map.getSource("sel").setData({type:"FeatureCollection",features:[]});
       pushStations();pruneBad();
     }
@@ -635,9 +648,30 @@ map.on("load",async()=>{
     /* ===== Rádio indisponível: marca por código e por endereço do stream ===== */
     const urlKey=s=>"u:"+String(s.url||"").replace(/^https?:\/\//i,"").replace(/\/+$/,"").toLowerCase();
     const dead=s=>isBad(s.id)||isBad(urlKey(s));
-    function flySel(s){
-      map.flyTo({center:[s.lon,s.lat],zoom:map.getMaxZoom(),pitch:40,curve:1.7,speed:.7,essential:true,padding:{...noPad,...(innerWidth>700?{left:document.body.classList.contains("list")?420:0}:{bottom:$("side").offsetHeight+16})}});
+    function flySel(s,fast){
+      map.flyTo({center:[s.lon,s.lat],zoom:map.getMaxZoom(),pitch:40,curve:fast?1.4:1.7,speed:fast?1.3:.7,essential:true,padding:{...noPad,...(innerWidth>700?{left:document.body.classList.contains("list")?420:0}:{bottom:$("side").offsetHeight+16})}});
     }
+
+    /* ===== Diagnóstico: stream atual e restauração de rádios removidas ===== */
+    let curSrc="";
+    const nBad=()=>Object.keys(bad).filter(k=>!k.startsWith("u:")&&isBad(k)).length;
+    const updRst=()=>{$("rst").textContent="Restaurar rádios removidas ("+nBad()+")";};
+    $("rst").onclick=()=>{try{localStorage.removeItem("radiomaps:bad");}catch{}location.reload();};
+    updRst();
+
+    /* ===== Ajustes finais: título em português, sugestão News, teclado virtual, rótulos curtos ===== */
+    let camBefore=null,selAt=0;
+    const NO=new Set(["Brasil","Japão","Canadá","México","Chile","Uruguai","Paraguai","Peru","Equador","Panamá","Reino Unido","Egito","Marrocos","Rio Grande do Sul","Rio Grande do Norte","Rio de Janeiro","Mato Grosso","Mato Grosso do Sul","Maranhão","Pará","Paraná","Piauí","Ceará","Amazonas","Amapá","Acre","Espírito Santo","Distrito Federal","Tocantins","Sergipe"]);
+    const NA=new Set(["Argentina","Alemanha","Espanha","França","Itália","China","Índia","Rússia","Colômbia","Bolívia","Venezuela","Holanda","Suíça","Inglaterra","Irlanda","Grécia","Turquia","Austrália","Nova Zelândia","Bahia","Paraíba","Santa Catarina"]);
+    const inP=n=>n==="Estados Unidos"?"nos Estados Unidos":NO.has(n)?"no "+n:NA.has(n)?"na "+n:"em "+n;
+    $("q").addEventListener("focus",()=>{$("sug").hidden=!!$("q").value;setTimeout(()=>$("q").scrollIntoView({block:"nearest"}),350);});
+    $("q").addEventListener("input",()=>{$("sug").hidden=!!$("q").value;});
+    $("q").addEventListener("blur",()=>setTimeout(()=>{$("sug").hidden=true;},180));
+    $("nw").addEventListener("pointerdown",e=>e.preventDefault()); // mantém o teclado aberto ao tocar na sugestão
+    if(window.visualViewport){const vv=visualViewport,upd=()=>{const kb=Math.max(0,innerHeight-vv.height-vv.offsetTop);
+      document.documentElement.style.setProperty("--kb",kb+"px");document.documentElement.style.setProperty("--vvh",vv.height+"px");};
+      vv.addEventListener("resize",upd);vv.addEventListener("scroll",upd);upd();}
+    if(innerWidth<=700){$("home").textContent="Global";$("pwr").textContent="⏻";if($("fs"))$("fs").textContent="⛶";$("rnd").textContent="🎲";$("enter").textContent="ENTRAR";setList(false);}
 </script>
 </body>
 </html>
