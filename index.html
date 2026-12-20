@@ -232,7 +232,7 @@ map.on("load",async()=>{
       })) };
     }
     function applyList(list,note){
-      stations=list;applyGeo();pushStations();startUI();
+      {const seen=new Set();stations=list.filter(x=>{const k=urlKey(x);if(seen.has(k))return false;seen.add(k);return true;});}applyGeo();pushStations();startUI();
       if(!view)$("v-explore").innerHTML='<div class="msg">'+stations.length+' estações'+(note||"")+'. Gire o globo e aproxime para ver as rádios da região.</div>';
     }
     async function loadStations(){
@@ -297,19 +297,19 @@ map.on("load",async()=>{
     let favs=[]; try{favs=JSON.parse(localStorage.getItem("radiomaps:favs")||"[]");}catch{}
     const saveFavs=()=>{try{localStorage.setItem("radiomaps:favs",JSON.stringify(favs));}catch{}};
     const isFav=s=>s&&favs.some(f=>f.id===s.id);
-    function renderFav(){const v=$("v-fav");v.replaceChildren(el("h2","","Favoritos"));if(!favs.length)v.append(el("div","msg","Toque em ♡ no player para salvar uma rádio."));[...favs].filter(f=>!isBad(f.id)).sort(byName).forEach(s=>v.append(row(s,[s.state,s.country].filter(Boolean).join(" · "),"fav")));}
+    function renderFav(){const v=$("v-fav");v.replaceChildren(el("h2","","Favoritos"));if(!favs.length)v.append(el("div","msg","Toque em ♡ no player para salvar uma rádio."));[...favs].filter(f=>!dead(f)).sort(byName).forEach(s=>v.append(row(s,[s.state,s.country].filter(Boolean).join(" · "),"fav")));}
     $("fav").onclick=()=>{if(!selected)return;favs=isFav(selected)?favs.filter(f=>f.id!==selected.id):[...favs,selected];saveFavs();paintFav();renderFav();paintFavMap();};
     function paintFav(){const on=isFav(selected);$("fav").textContent=on?"♥":"♡";$("fav").classList.toggle("on",on);}
 
     /* ===== Seleção: voa até a estação e toca ===== */
-    function selectStation(s){
+    function selectStation(s,deferFly){
       const now=Date.now();if(selected&&selected.id===s.id&&now-lastSel<600)return;lastSel=now; // evita seleção dupla (ponto + coração)
       exitIntro();if(innerWidth<=700)setList(false);
       selected=s; stopSpin();
       map.getSource("sel").setData({type:"Point",coordinates:[s.lon,s.lat]});
       $("pn").textContent=s.name; $("pl2").textContent=[s.city,s.state,s.country].filter(Boolean).join(", ")||"—";
       setImg($("lg"),s); paintFav(); skipRef=true; if(order.some(x=>x.id===s.id)||(filterActive&&filtList.some(x=>x.id===s.id)))render(); else{filterActive=false;refresh({lat:s.lat,lng:s.lon});} $("views").scrollTop=0;
-      map.flyTo({center:[s.lon,s.lat],zoom:map.getMaxZoom(),pitch:40,curve:1.7,speed:.7,essential:true,padding:{...noPad,...(innerWidth>700?{left:document.body.classList.contains("list")?420:0}:{bottom:$("side").offsetHeight+16})}});
+      if(!deferFly)flySel(s);
       play(s);
     }
     const SIL="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
@@ -333,15 +333,36 @@ map.on("load",async()=>{
     $("pp").onclick=()=>{if(!selected)return;audio.paused?play(selected):audio.pause();};
     const poolFor=()=>{
       if(navCtx==="search"&&searchRes.length)return searchRes;
-      if(navCtx==="fav"&&favs.length)return [...favs].filter(f=>!isBad(f.id)).sort(byName);
+      if(navCtx==="fav"&&favs.length)return [...favs].filter(f=>!dead(f)).sort(byName);
       if(filterActive&&filtList.length)return filtList;
       const cc=selected?selected.cc:(st.cc||"BR");return stations.filter(x=>x.cc===cc).sort(byName);
     };
-    const step=d=>{if(!selected)return;const L=poolFor();if(!L.length)return;const i=L.findIndex(x=>x.id===selected.id);selectStation(L[i<0?(d>0?0:L.length-1):(i+d+L.length)%L.length]);};
+    let tuning=false;
+    const waitStart=(r,ms)=>new Promise(res=>{const t0=Date.now(),id=setInterval(()=>{
+      if(selected&&selected.id===r.id&&started){clearInterval(id);res("ok");}
+      else if(selected&&selected.id!==r.id){clearInterval(id);res("abort");}
+      else if(!selected){clearInterval(id);res("fail");}
+      else if(Date.now()-t0>ms){clearInterval(id);res("timeout");}
+    },150);});
+    async function tuneFirst(next){ // sintoniza sem mover o mapa; só voa quando a rádio realmente toca
+      if(tuning)return;tuning=true;
+      try{
+        for(let n=0;n<8;n++){
+          const r=next();if(!r)break;
+          selectStation(r,true);
+          const res=await waitStart(r,9000);
+          if(res==="ok"){flySel(r);return;}
+          if(res==="abort")return;
+        }
+        $("pl2").textContent="Não encontrei uma rádio no ar agora. Tente de novo.";
+      }finally{tuning=false;}
+    }
+    const step=d=>{if(!selected||tuning)return;const L=poolFor();if(!L.length)return;let i=L.findIndex(x=>x.id===selected.id);
+      tuneFirst(()=>{for(let k=0;k<L.length;k++){i=((i<0?(d>0?-1:L.length):i)+d+L.length)%L.length;if(!dead(L[i]))return L[i];}return null;});};
     $("rnd").onclick=()=>{
+      if(tuning)return;
       const L=(selected||navCtx==="search")?poolFor():(filterActive&&filtList.length?filtList:stations);if(!L.length)return;
-      let r;for(let k=0;k<5;k++){r=L[Math.floor(Math.random()*L.length)];if(!selected||r.id!==selected.id)break;}
-      selectStation(r);
+      tuneFirst(()=>{for(let k=0;k<20;k++){const r=L[Math.floor(Math.random()*L.length)];if(!dead(r)&&(!selected||r.id!==selected.id))return r;}return null;});
     };
     $("next").onclick=()=>step(1); $("prev").onclick=()=>step(-1);
 
@@ -433,9 +454,9 @@ map.on("load",async()=>{
     let favMk=[],hlsObj=null;
     const HEART="\u2764\uFE0F";
     function paintFavMap(){
-      const src=map.getSource("favs");if(src)src.setData({type:"FeatureCollection",features:favs.filter(f=>!isBad(f.id)).map(s=>({type:"Feature",geometry:{type:"Point",coordinates:[s.lon,s.lat]},properties:{id:s.id}}))});
+      const src=map.getSource("favs");if(src)src.setData({type:"FeatureCollection",features:favs.filter(f=>!dead(f)).map(s=>({type:"Feature",geometry:{type:"Point",coordinates:[s.lon,s.lat]},properties:{id:s.id}}))});
       favMk.forEach(m=>m.remove());
-      favMk=favs.filter(f=>!isBad(f.id)).map(s=>{const e=document.createElement("div");e.className="fav-m";e.textContent=HEART;e.onclick=ev=>{ev.stopPropagation();navCtx="explore";selectStation(s);};
+      favMk=favs.filter(f=>!dead(f)).map(s=>{const e=document.createElement("div");e.className="fav-m";e.textContent=HEART;e.onclick=ev=>{ev.stopPropagation();navCtx="explore";selectStation(s);};
         return new maplibregl.Marker({element:e,anchor:"bottom",offset:[0,-4]}).setLngLat([s.lon,s.lat]).addTo(map);});
     }
 
@@ -470,12 +491,12 @@ map.on("load",async()=>{
       return true;
     }
     function pushStations(){
-      stations=stations.filter(x=>!isBad(x.id));
+      stations=stations.filter(x=>!dead(x));
       map.getSource("stations").setData({type:"FeatureCollection",features:stations.map((s,i)=>({type:"Feature",geometry:{type:"Point",coordinates:[s.lon,s.lat]},properties:{i}}))});
     }
     function failStation(s){
       if(!selected||selected.id!==s.id||!navigator.onLine)return;
-      clearTimeout(watch);audio.pause();markBad(s.id);
+      clearTimeout(watch);audio.pause();markBad(s.id);markBad(urlKey(s));
       $("pl2").textContent="Rádio indisponível no momento — removida da lista.";
       selected=null;map.getSource("sel").setData({type:"FeatureCollection",features:[]});
       pushStations();pruneBad();
@@ -578,7 +599,7 @@ map.on("load",async()=>{
 
     /* ===== Rádio removida (indisponível): some de todas as listas e do mapa ===== */
     function pruneBad(){
-      const lv=s=>!isBad(s.id);
+      const lv=s=>!dead(s);
       searchRes=searchRes.filter(lv);filtList=filtList.filter(lv);order=order.filter(lv);
       if(view){view.here=view.here.filter(x=>lv(x[1]));view.rest=view.rest.filter(x=>lv(x[1]));
         if(!view.here.length&&!view.rest.length&&!filterActive)refresh(map.getCenter());}
@@ -610,6 +631,13 @@ map.on("load",async()=>{
     if(innerWidth>700)$("sv").src="abertura.mp4"; // desktop: carrega o vídeo
     $("sv").onended=finishSplash;
     $("sv").onerror=()=>{$("sv").style.display="none";}; // sem o arquivo de vídeo, a abertura segue só com o título
+
+    /* ===== Rádio indisponível: marca por código e por endereço do stream ===== */
+    const urlKey=s=>"u:"+String(s.url||"").replace(/^https?:\/\//i,"").replace(/\/+$/,"").toLowerCase();
+    const dead=s=>isBad(s.id)||isBad(urlKey(s));
+    function flySel(s){
+      map.flyTo({center:[s.lon,s.lat],zoom:map.getMaxZoom(),pitch:40,curve:1.7,speed:.7,essential:true,padding:{...noPad,...(innerWidth>700?{left:document.body.classList.contains("list")?420:0}:{bottom:$("side").offsetHeight+16})}});
+    }
 </script>
 </body>
 </html>
