@@ -14,9 +14,9 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#02070f;color:var(--tx);font-family:Arial,sans-serif}
 #map{position:absolute;inset:0}
-#side{position:absolute;z-index:3;left:10px;top:10px;bottom:10px;width:400px;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+#side{position:absolute;z-index:3;left:10px;top:64px;bottom:10px;width:400px;display:flex;flex-direction:column;justify-content:flex-end;gap:10px;pointer-events:none}
 #panel,#player{pointer-events:auto;background:var(--bg);border-radius:12px;box-shadow:0 8px 30px #0008;overflow:hidden}
-#panel{flex:1;min-height:0;display:flex;flex-direction:column}
+#panel{flex:1;min-height:0;display:none;flex-direction:column}body.list #panel{display:flex}
 #ph{display:flex;align-items:center;gap:12px;padding:12px 16px;background:#1d1d1d}
 .av{width:40px;height:40px;flex:0 0 40px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;font-weight:700;overflow:hidden}
 .av img,.lg img{width:100%;height:100%;object-fit:contain}
@@ -35,10 +35,10 @@ nav button.on{color:var(--g)}nav button span{display:block;font-size:20px;margin
 #player{padding:12px 16px}
 .pl{display:flex;align-items:center;gap:12px}.lg{width:48px;height:48px;flex:0 0 48px;border-radius:8px;background:#1d1d1d;display:grid;place-items:center;color:var(--g);font-weight:700;overflow:hidden}
 #pn{color:var(--g);font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#pl2{font-size:12px;color:var(--mut)}
-.ctl{display:flex;align-items:center;gap:10px;margin-top:10px}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px}
 .ctl button,.top button{background:none;border:0;color:var(--tx);font-size:20px;cursor:pointer;padding:4px 8px}
 .ctl button:hover,.top button:hover{color:var(--g)}
-#vol{flex:1;accent-color:var(--g)}#fav.on{color:#ff2d3d!important}
+#vol{flex:1 1 100%;order:9;min-width:0;width:100%;accent-color:var(--g)}#fav.on{color:#ff2d3d!important}
 .top{position:absolute;z-index:3;top:10px;right:10px;display:flex;gap:8px}
 .top button{background:var(--bg);border-radius:10px;font-size:13px;padding:10px 13px;border:1px solid #ffffff30}
 .maplibregl-ctrl-bottom-right{bottom:20px}
@@ -78,7 +78,7 @@ html,body{height:100dvh}
 @keyframes glow{50%{box-shadow:0 0 30px #22d3ee}}
 .mobonly{display:none}
 @media(max-width:700px){.mobonly{display:inline-block}}
-#lst{font-size:14px!important}
+#lst{font-size:14px!important;font-weight:700;color:#fff!important;background:linear-gradient(90deg,#06b6d4,#7c3aed)!important;border-radius:10px!important;padding:9px 14px!important;box-shadow:0 0 12px #22d3ee66;white-space:nowrap}
 #off{position:absolute;inset:0;z-index:20;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#aaa;font-size:18px}
 #off[hidden]{display:none}
 #off button{padding:14px 28px;border-radius:30px;border:0;background:var(--g);color:#06150d;font-size:18px;font-weight:700;cursor:pointer}
@@ -86,10 +86,21 @@ html,body{height:100dvh}
 .sbar{display:flex;gap:8px;margin:12px 0 4px}.sbar #q{flex:1;width:auto;margin:0}
 #qb{padding:10px 16px;border:0;border-radius:8px;background:var(--g);color:#06150d;font-weight:700;cursor:pointer}
 .hf{color:#ff2d3d;font-size:18px}.row.on .hf{color:#8a0014}
+#hero{display:none;position:absolute;z-index:2;left:0;right:0;top:calc(14% + env(safe-area-inset-top,0px));text-align:center;pointer-events:none}
+body.intro #hero{display:block}
+#hero b{display:block;font-size:clamp(30px,7vw,64px);letter-spacing:.25em;font-weight:800;background:linear-gradient(90deg,#67e8f9,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 14px #22d3ee88)}
+#hero i{display:block;font-style:normal;font-size:clamp(11px,2vw,16px);letter-spacing:.4em;color:#7dd3fc;margin-top:10px}
+body.intro #side,body.intro .top,body.intro .maplibregl-ctrl-bottom-right{display:none!important}
+body.intro #startBtn{left:50%;transform:translateX(-50%);top:auto;bottom:9%;padding:16px 34px;font-size:18px}
+.top button.on{border-color:#22d3ee;color:#67e8f9}
+#rot{display:none;position:fixed;inset:0;z-index:50;background:#030712;color:#dff6ff;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:18px}
+@media(orientation:landscape) and (max-height:500px) and (pointer:coarse){#rot{display:flex}}
+@media(min-width:701px){#start{align-items:center}#start>*{width:100%;max-width:560px}}
 </style>
 </head>
 <body>
 <div id="map"></div>
+<div id="hero"><b>RADIOMAPS</b><i>SINTONIZE O PLANETA</i></div>
 <div id="start" hidden>
  <div class="sh"><svg viewBox="0 0 64 64" fill="none" stroke="#67e8f9" stroke-width="2"><circle cx="32" cy="32" r="20"/><ellipse cx="32" cy="32" rx="9" ry="20"/><path d="M12 32h40M15 21h34M15 43h34"/><path d="M50 10a26 26 0 0 1 4 12M56 6a34 34 0 0 1 6 18" stroke="#a78bfa"/></svg><div><b>RADIOMAPS</b><i>SINTONIZE O PLANETA</i></div></div>
  <div class="sb"><div class="bh">🌐 Escolha um País</div><div class="cb"><button id="c-br" class="on">🇧🇷 Brasil</button><button id="c-ot">🌐 Outro País</button></div></div>
@@ -99,8 +110,8 @@ html,body{height:100dvh}
  <div class="sa"><button id="loc">◎ Minha Localização<small>Rádios próximas</small></button><button id="go" class="blue">⌕ Buscar Rádios</button></div>
  <div id="sm"></div>
 </div>
-<button id="startBtn" class="mobonly">⌂ INÍCIO</button>
-<div class="top"><button id="home">Visão global</button><button id="spin">Girar: off</button><button id="fs" class="mobonly">Tela cheia</button><button id="pwr" class="mobonly">⏻ Sair</button></div>
+<button id="startBtn">⌂ INÍCIO</button>
+<div class="top"><button id="home">Visão global</button><button id="b2">2D</button><button id="b3">3D</button><button id="fs" class="mobonly">Tela cheia</button><button id="pwr" class="mobonly">⏻ Sair</button></div>
 <div id="side">
  <div id="panel">
   <div id="ph"><div class="av" id="av">♪</div><div class="t"><div id="pt">RadioMaps</div><div id="ps">Explore o globo</div></div><div id="clock"></div></div>
@@ -113,10 +124,11 @@ html,body{height:100dvh}
  </div>
  <div id="player">
   <div class="pl"><div class="lg" id="lg">♪</div><div style="min-width:0;flex:1"><div id="pn">Escolha uma estação</div><div id="pl2">Clique num ponto do mapa</div></div><button id="fav" aria-label="Favoritar" style="background:none;border:0;color:var(--tx);font-size:22px;cursor:pointer">♡</button></div>
-  <div class="ctl"><button id="prev" aria-label="Anterior">⏮</button><button id="pp" aria-label="Tocar/Pausar">▶</button><button id="next" aria-label="Próxima">⏭</button><button id="lst" class="mobonly" aria-label="Mostrar ou esconder a lista de estações">☰ Lista</button><input id="vol" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Volume"></div>
+  <div class="ctl"><button id="prev" aria-label="Anterior">⏮</button><button id="pp" aria-label="Tocar/Pausar">▶</button><button id="next" aria-label="Próxima">⏭</button><button id="lst" aria-label="Mostrar ou esconder a lista de estações">☰ Lista</button><input id="vol" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Volume"></div>
  </div>
 </div>
 <div id="off" hidden><div>📻 RadioMaps desligado</div><button id="on">Ligar</button></div>
+<div id="rot">📱 Gire o aparelho para a posição vertical</div>
 <audio id="audio" preload="none"></audio>
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
 <script>
@@ -124,41 +136,48 @@ const MAPTILER_KEY="rLgPaOQamQB8vhc1pfC1";
 const HOME={center:[-51.18,-29.9],zoom:1.8};
 const RADIOMAPS_API=""; // backend próprio: GET /stations → [{id,name,city,state,country,lat,lon,logo,url}]
 const $=id=>document.getElementById(id), audio=$("audio");
-let stations=[], selected=null, spinning=false, interacting=false, lastSel=0;
-const map=new maplibregl.Map({container:"map",style:`https://api.maptiler.com/maps/satellite/style.json?key=${MAPTILER_KEY}`,center:HOME.center,zoom:HOME.zoom,minZoom:.8,maxZoom:17,attributionControl:false});
+let stations=[], selected=null, interacting=false, lastSel=0, lastAct=0, lastSpin=0, skipRef=false;
+const map=new maplibregl.Map({container:"map",style:`https://api.maptiler.com/maps/satellite/style.json?key=${MAPTILER_KEY}`,center:HOME.center,zoom:HOME.zoom,minZoom:.8,maxZoom:17,maxPitch:75,attributionControl:false});
 map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),"bottom-right");
 map.addControl(new maplibregl.AttributionControl({compact:true}),"bottom-left");
 map.on("error",e=>console.error(e.error||e));
+let intro=true; document.body.classList.add("intro");
+const noPad={top:0,bottom:0,left:0,right:0};
+const exitIntro=()=>{if(!intro)return;intro=false;document.body.classList.remove("intro");};
+{const R=Math.min(innerWidth*.62,innerHeight*.8);
+ map.jumpTo({center:[HOME.center[0],HOME.center[1]*.3],zoom:Math.max(.9,Math.log2(R/81.5)),pitch:0,bearing:0,padding:{top:innerHeight*.95,bottom:0,left:0,right:0}});}
+map.touchPitch.disable();map.touchZoomRotate.disableRotation();
 map.on("style.load",()=>{
   map.setProjection({type:"globe"});
   map.setSky({"sky-color":"#1d4f7a","horizon-color":"#6fb7e8","fog-color":"#0b1d33","sky-horizon-blend":.6,"horizon-fog-blend":.5,"fog-ground-blend":.2,"atmosphere-blend":["interpolate",["linear"],["zoom"],0,1,5,1,7,0]});
 });
 map.on("load",async()=>{
-  map.addSource("stations",{type:"geojson",data:{type:"FeatureCollection",features:[]},cluster:true,clusterMaxZoom:5,clusterRadius:40});
+  map.addSource("stations",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
   map.addSource("sel",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
-  map.addLayer({id:"cl",type:"circle",source:"stations",filter:["has","point_count"],paint:{"circle-color":"#00d36a","circle-radius":["step",["get","point_count"],10,10,14,50,19,200,25],"circle-opacity":.85}});
-  map.addLayer({id:"cl-n",type:"symbol",source:"stations",filter:["has","point_count"],layout:{"text-field":["get","point_count_abbreviated"],"text-size":12,"text-allow-overlap":true},paint:{"text-color":"#06150d"}});
-  map.addLayer({id:"pt",type:"circle",source:"stations",filter:["!",["has","point_count"]],paint:{"circle-color":"#00e676","circle-radius":["interpolate",["linear"],["zoom"],1,2,5,3.5,9,5,14,7],"circle-opacity":.95}});
+  map.addLayer({id:"glow",type:"circle",source:"stations",paint:{"circle-radius":["interpolate",["linear"],["zoom"],1,6,5,10,10,18,16,26],"circle-color":"#ffb84d","circle-opacity":.14,"circle-blur":1}});
+  map.addLayer({id:"glow2",type:"circle",source:"stations",paint:{"circle-radius":["interpolate",["linear"],["zoom"],1,3,5,5,10,9,16,13],"circle-color":"#ffd27a","circle-opacity":.3,"circle-blur":.8}});
+  map.addLayer({id:"pt",type:"circle",source:"stations",paint:{"circle-radius":["interpolate",["linear"],["zoom"],1,1,5,1.8,10,3,16,5],"circle-color":"#fff3c4","circle-opacity":.95}});
   map.addSource("favs",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
-  {const c=document.createElement("canvas");c.width=c.height=64;const g=c.getContext("2d");
-   g.beginPath();g.moveTo(32,56);g.bezierCurveTo(8,38,4,22,12,13);g.bezierCurveTo(19,6,28,9,32,17);g.bezierCurveTo(36,9,45,6,52,13);g.bezierCurveTo(60,22,56,38,32,56);g.closePath();
-   g.fillStyle="#ff2d3d";g.fill();g.lineWidth=4;g.strokeStyle="#fff";g.stroke();
-   map.addImage("heart",g.getImageData(0,0,64,64),{pixelRatio:2});}
-  map.addLayer({id:"fav-h",type:"symbol",source:"favs",layout:{"icon-image":"heart","icon-size":.9,"icon-anchor":"bottom","icon-offset":[0,-6],"icon-allow-overlap":true,"icon-ignore-placement":true}});
+  map.addLayer({id:"fav-c",type:"circle",source:"favs",paint:{"circle-radius":["interpolate",["linear"],["zoom"],1,4.5,8,6],"circle-color":"#ff2d3d","circle-stroke-color":"#fff","circle-stroke-width":1.5}});
+  {const img=new Image(64,64);
+   img.onload=()=>{
+     if(!map.hasImage("heart"))map.addImage("heart",img,{pixelRatio:2});
+     if(!map.getLayer("fav-h"))map.addLayer({id:"fav-h",type:"symbol",source:"favs",layout:{"icon-image":"heart","icon-size":["interpolate",["linear"],["zoom"],1,.95,8,1.15],"icon-anchor":"bottom","icon-offset":[0,-4],"icon-allow-overlap":true,"icon-ignore-placement":true}},"ring");
+   };
+   img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path d="M32 56C8 38 4 22 12 13C19 6 28 9 32 17C36 9 45 6 52 13C60 22 56 38 32 56Z" fill="#ff2d3d" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/></svg>');}
   map.on("mouseenter","fav-h",()=>map.getCanvas().style.cursor="pointer");map.on("mouseleave","fav-h",()=>map.getCanvas().style.cursor="");
   paintFavMap();
   map.addLayer({id:"ring",type:"circle",source:"sel",paint:{"circle-radius":20,"circle-color":"rgba(0,0,0,0)","circle-stroke-color":"#ff2d3d","circle-stroke-width":3}});
   map.addLayer({id:"dot",type:"circle",source:"sel",paint:{"circle-radius":3.5,"circle-color":"#ff2d3d","circle-stroke-color":"#fff","circle-stroke-width":1.5}});
   map.on("click",async e=>{
-    const R=26,fs=map.queryRenderedFeatures([[e.point.x-R,e.point.y-R],[e.point.x+R,e.point.y+R]],{layers:["fav-h","pt","cl"]});
+    const R=26,fs=map.queryRenderedFeatures([[e.point.x-R,e.point.y-R],[e.point.x+R,e.point.y+R]],{layers:["fav-c","fav-h","pt"].filter(id=>map.getLayer(id))});
     if(!fs.length)return;
     let best=null,bd=1e9;
-    for(const f of fs){const pp=map.project(f.geometry.coordinates),d=Math.hypot(pp.x-e.point.x,pp.y-e.point.y)-(f.layer.id==="fav-h"?10:0);if(d<bd){bd=d;best=f;}}
-    if(best.layer.id==="cl"){stopSpin();moved=true;const z=await map.getSource("stations").getClusterExpansionZoom(best.properties.cluster_id);map.easeTo({center:best.geometry.coordinates,zoom:Math.min(z,9)});return;}
-    const s=best.layer.id==="fav-h"?favs.find(x=>x.id===best.properties.id):stations[best.properties.i];
+    for(const f of fs){const pp=map.project(f.geometry.coordinates),d=Math.hypot(pp.x-e.point.x,pp.y-e.point.y)-(f.layer.id==="fav-h"?10:f.layer.id==="fav-c"?4:0);if(d<bd){bd=d;best=f;}}
+    const s=best.layer.id.startsWith("fav")?favs.find(x=>x.id===best.properties.id):stations[best.properties.i];
     if(s)selectStation(s);
   });
-  for(const l of["cl","pt"]){map.on("mouseenter",l,()=>map.getCanvas().style.cursor="pointer");map.on("mouseleave",l,()=>map.getCanvas().style.cursor="");}
+  for(const l of["pt"]){map.on("mouseenter",l,()=>map.getCanvas().style.cursor="pointer");map.on("mouseleave",l,()=>map.getCanvas().style.cursor="");}
   await loadStations(); spinLoop();
 });
     async function fetchFromRadioMaps() {
@@ -180,18 +199,23 @@ map.on("load",async()=>{
       if (!parts.some(p => p.length)) throw new Error("Radio Browser indisponível");
       const byId = new Map();
       for (const s of parts.flat()) byId.set(s.stationuuid, s);
-      return { source: "Radio Browser", list: [...byId.values()].map(s => ({
+      return { source: "Radio Browser", list: [...byId.values()].filter(okStream).map(s => ({
         id: s.stationuuid, name: s.name, city: "", state: s.state, country: s.country, cc: s.countrycode,
         lat: Number(s.geo_lat), lon: Number(s.geo_long), logo: s.favicon, url: s.url_resolved
       })) };
     }
+    function applyList(list,note){
+      stations=list;applyGeo();pushStations();startUI();
+      $("v-explore").innerHTML='<div class="msg">'+stations.length+' estações'+(note||"")+'. Gire o globo e aproxime para ver as rádios da região.</div>';
+    }
     async function loadStations(){
+      const cached=await kvGet("stations");
+      if(cached&&cached.list&&cached.list.length){applyList(cached.list," (cache)");if(Date.now()-cached.ts<6*36e5)return;}
       try{
-        let res; try{ if(!RADIOMAPS_API) throw 0; res=await fetchFromRadioMaps(); } catch{ res=await fetchFromRadioBrowser(); }
-        stations=res.list.filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lon)&&s.url).map(s=>({id:s.id||s.url,name:s.name||"Rádio sem nome",city:s.city||"",state:canonState(s.cc,s.state||""),country:s.country||"",cc:s.cc||"",lat:s.lat,lon:s.lon,logo:s.logo||"",url:s.url}));
-        map.getSource("stations").setData({type:"FeatureCollection",features:stations.map((s,i)=>({type:"Feature",geometry:{type:"Point",coordinates:[s.lon,s.lat]},properties:{i}}))});
-        startUI();$("v-explore").innerHTML='<div class="msg">'+stations.length+' estações carregadas. Gire o globo e aproxime para ver as rádios da região.</div>';
-      }catch(e){console.error(e);$("v-explore").innerHTML='<div class="msg">Não foi possível carregar o catálogo. Recarregue a página.</div>';}
+        let res;try{if(!RADIOMAPS_API)throw 0;res=await fetchFromRadioMaps();}catch{res=await fetchFromRadioBrowser();}
+        const list=res.list.filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lon)&&s.url).map(s=>({id:s.id||s.url,name:s.name||"Rádio sem nome",city:s.city||"",state:canonState(s.cc,s.state||""),country:s.country||"",cc:s.cc||"",lat:s.lat,lon:s.lon,logo:s.logo||"",url:s.url}));
+        applyList(list);kvSet("stations",{ts:Date.now(),list});
+      }catch(e){console.error(e);if(!stations.length)$("v-explore").innerHTML='<div class="msg">Não foi possível carregar o catálogo. Recarregue a página.</div>';}
     }
 
     /* ===== Painel ===== */
@@ -199,18 +223,22 @@ map.on("load",async()=>{
     const km=(a,b)=>{const r=Math.PI/180,dLa=(b.lat-a.lat)*r,dLo=(b.lon-a.lon)*r,h=Math.sin(dLa/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)**2;return 12742*Math.asin(Math.sqrt(h));};
     function setImg(box,s){box.replaceChildren();box.textContent=(s.name||"♪").trim().charAt(0).toUpperCase();if(!s.logo)return;const i=new Image();i.alt="";i.referrerPolicy="no-referrer";i.onload=()=>box.replaceChildren(i);i.src=s.logo;}
     function row(s,sub){const r=el("div","row"+(selected&&selected.id===s.id?" on":""));const n=el("div","n");n.append(el("div","nm",s.name),el("div","sub",sub));r.append(n);if(isFav(s))r.append(el("span","hf","♥"));r.onclick=()=>selectStation(s);return r;}
-    let order=[];
+    let order=[],view=null;
     function refresh(c){
       if(!stations.length)return;
       const r=stations.map(s=>[km({lat:c.lat,lon:c.lng??c.lon},s),s]).sort((a,b)=>a[0]-b[0]).slice(0,60);
-      const place=r[0][1], pName=place.city||place.state||place.country||"Perto daqui";
-      const here=r.filter(x=>km(place,x[1])<6), rest=r.filter(x=>km(place,x[1])>=6).slice(0,14);
-      order=[...here,...rest].map(x=>x[1]);
-      $("pt").textContent=pName; $("ps").textContent=[place.state&&place.city?place.state:"",place.country].filter(Boolean).join(" · ")||"—";
-      setImg($("av"),{name:pName}); clock(place.lon);
-      const v=$("v-explore"); v.replaceChildren(el("h2","","Estações em "+pName));
-      here.forEach(x=>v.append(row(x[1],[x[1].state,x[1].country].filter(Boolean).join(" · "))));
-      if(rest.length){v.append(el("h2","","Seleções da área"));rest.forEach(x=>v.append(row(x[1],[x[1].state||x[1].country,Math.round(x[0])+" km"].join(" · "))));}
+      const place=r[0][1],here=r.filter(x=>km(place,x[1])<6),rest=r.filter(x=>km(place,x[1])>=6).slice(0,14);
+      order=[...here,...rest].map(x=>x[1]);view={place,here,rest};render();
+    }
+    function render(){
+      if(!view)return;const {place,here,rest}=view,pName=place.city||place.state||place.country||"Perto daqui";
+      $("pt").textContent=pName;$("ps").textContent=[place.state&&place.city?place.state:"",place.country].filter(Boolean).join(" · ")||"—";
+      setImg($("av"),{name:pName});clock(place.lon);
+      const v=$("v-explore");v.replaceChildren();const sub=s=>[s.city,s.state,s.country].filter(Boolean).join(" · ");
+      if(selected){v.append(el("h2","","Tocando agora"),row(selected,sub(selected)));}
+      const other=x=>!selected||x[1].id!==selected.id;
+      v.append(el("h2","","Estações em "+pName));here.filter(other).forEach(x=>v.append(row(x[1],sub(x[1]))));
+      const rs=rest.filter(other);if(rs.length){v.append(el("h2","","Seleções da área"));rs.forEach(x=>v.append(row(x[1],[x[1].state||x[1].country,Math.round(x[0])+" km"].join(" · "))));}
     }
     let tzLon=0; function clock(lon){if(lon!=null)tzLon=lon;$("clock").textContent=new Date(Date.now()+Math.round(tzLon/15)*36e5).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",timeZone:"UTC"});}
     setInterval(()=>clock(),30000);
@@ -244,12 +272,12 @@ map.on("load",async()=>{
     /* ===== Seleção: voa até a estação e toca ===== */
     function selectStation(s){
       const now=Date.now();if(selected&&selected.id===s.id&&now-lastSel<600)return;lastSel=now; // evita seleção dupla (ponto + coração)
-      if(innerWidth<=700)setList(false);
+      exitIntro();if(innerWidth<=700)setList(false);
       selected=s; stopSpin();
       map.getSource("sel").setData({type:"Point",coordinates:[s.lon,s.lat]});
       $("pn").textContent=s.name; $("pl2").textContent=[s.city,s.state,s.country].filter(Boolean).join(", ")||"—";
-      setImg($("lg"),s); paintFav(); refresh({lat:s.lat,lng:s.lon});
-      map.flyTo({center:[s.lon,s.lat],zoom:map.getMaxZoom(),pitch:40,curve:1.7,speed:.7,essential:true,padding:innerWidth>700?{left:420}:{bottom:$("side").offsetHeight+16}});
+      setImg($("lg"),s); paintFav(); skipRef=true; if(order.some(x=>x.id===s.id))render(); else refresh({lat:s.lat,lng:s.lon});
+      map.flyTo({center:[s.lon,s.lat],zoom:map.getMaxZoom(),pitch:40,curve:1.7,speed:.7,essential:true,padding:{...noPad,...(innerWidth>700?{left:document.body.classList.contains("list")?420:0}:{bottom:$("side").offsetHeight+16})}});
       play(s);
     }
     const SIL="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
@@ -259,25 +287,27 @@ map.on("load",async()=>{
     function play(s){
       let u=s.url; if(location.protocol==="https:"&&u.startsWith("http:"))u=u.replace("http:","https:");
       audio.src=u; audio.load(); $("pl2").textContent="Sintonizando…";
+      started=false;clearTimeout(watch);watch=setTimeout(()=>{if(!started)failStation(s);},25000);
       const place=[s.city,s.state,s.country].filter(Boolean).join(", ")||"Ao vivo";
       audio.play().then(()=>$("pl2").textContent=place)
-        .catch(e=>$("pl2").textContent="Não tocou ("+(e.name||"erro")+"). Toque em ▶ ou tente outra.");
+        .catch(e=>{if(e.name==="NotSupportedError")return failStation(s);if(e.name!=="AbortError")$("pl2").textContent="Não tocou ("+(e.name||"erro")+"). Toque em ▶ ou tente outra.";});
     }
     audio.volume=.8; $("vol").oninput=e=>audio.volume=e.target.value;
     audio.onplaying=()=>$("pp").textContent="⏸"; audio.onpause=()=>$("pp").textContent="▶";
-    audio.onerror=()=>{if(selected)$("pl2").textContent="Stream indisponível. Tente outra estação.";};
+    audio.onerror=()=>{if(selected&&audio.src&&!audio.src.startsWith("data:"))failStation(selected);};
     $("pp").onclick=()=>{if(!selected)return;audio.paused?play(selected):audio.pause();};
-    const step=d=>{if(!selected||!order.length)return;const i=order.findIndex(s=>s.id===selected.id);selectStation(order[(i+d+order.length)%order.length]);};
+    const step=d=>{if(!selected||!order.length)return;const i=order.findIndex(s=>s.id===selected.id);if(i<0)return;selectStation(order[(i+d+order.length)%order.length]);};
     $("next").onclick=()=>step(1); $("prev").onclick=()=>step(-1);
 
     /* ===== Giro do globo ===== */
-    function stopSpin(){spinning=false;$("spin").textContent="Girar: off";}
-    function spinLoop(){if(spinning&&!interacting&&map.getZoom()<3.5){const c=map.getCenter();map.setCenter([c.lng+.12,c.lat]);}requestAnimationFrame(spinLoop);}
+    function stopSpin(){lastAct=Date.now();}
+    function spinLoop(){if(!selected&&!interacting&&!document.hidden&&Date.now()-lastAct>4000&&map.getZoom()<4&&!map.isMoving()){lastSpin=Date.now();const c=map.getCenter();map.setCenter([c.lng+.1,c.lat]);}requestAnimationFrame(spinLoop);}
     map.on("mousedown",()=>interacting=true);map.on("touchstart",()=>interacting=true);
     map.on("mouseup",()=>interacting=false);map.on("touchend",()=>interacting=false);map.on("dragstart",stopSpin);
-    map.on("moveend",()=>{if(!spinning&&!map.isMoving())refresh(map.getCenter());});
-    $("spin").onclick=()=>{spinning=!spinning;$("spin").textContent="Girar: "+(spinning?"on":"off");};
-    $("home").onclick=()=>map.easeTo({...HOME,pitch:0,bearing:0,padding:{left:0},duration:1000});
+    map.on("zoomstart",e=>{if(e.originalEvent)lastAct=Date.now();});
+    map.on("moveend",()=>{if(skipRef){skipRef=false;return;}if(Date.now()-lastSpin<250||map.isMoving())return;refresh(map.getCenter());});
+    
+    $("home").onclick=()=>{exitIntro();map.easeTo({...HOME,pitch:0,bearing:0,padding:noPad,duration:1000});};
 
     /* ===== Tela inicial (celular): país → estado → cidade ===== */
     const st={cc:"BR",state:"",city:"",other:false}, dn=new Intl.DisplayNames(["pt-BR"],{type:"region"});
@@ -291,9 +321,9 @@ map.on("load",async()=>{
       $("b-country").hidden=!st.other;
       if(st.other)box("b-country","Escolha um País",uniq(stations,"cc").map(c=>({v:c,t:cn(c)})),st.cc,v=>{st.cc=v;st.state=st.city="";startUI();},"Carregando…");
       const inC=stations.filter(x=>x.cc===st.cc);
-      box("b-state","Escolha um Estado / Região",uniq(inC,"state").map(v=>({v,t:v})),st.state,v=>{st.state=v;st.city="";startUI();},stations.length?"Sem estados cadastrados":"Carregando…");
+      box("b-state","Escolha um Estado / Região",uniq(inC,"state").map(v=>({v,t:v})),st.state,v=>{st.state=v;st.city="";startUI();resolveCities();},stations.length?"Sem estados cadastrados":"Carregando…");
       const inS=inC.filter(x=>!st.state||x.state===st.state);
-      box("b-city","Escolha uma Cidade",uniq(inS,"city").map(v=>({v,t:v})),st.city,v=>{st.city=v;startUI();},"Cidades virão do backend (campo city).");
+      box("b-city","Escolha uma Cidade",uniq(inS,"city").map(v=>({v,t:v})),st.city,v=>{st.city=v;startUI();},geoBusy?"Identificando cidades…":(st.state?"Nenhuma cidade identificada.":"Escolha um estado primeiro."));
     }
     $("c-br").onclick=()=>{st.other=false;st.cc="BR";st.state=st.city="";startUI();};
     $("c-ot").onclick=()=>{st.other=true;startUI();};
@@ -306,7 +336,7 @@ map.on("load",async()=>{
       const lons=l.map(x=>x.lon).sort((m,n)=>m-n),lats=l.map(x=>x.lat).sort((m,n)=>m-n);
       const lo=l.length>20?.05:0,hi=l.length>20?.95:1; // descarta 5% de cada ponta (coordenadas erradas)
       const bb=new maplibregl.LngLatBounds([q(lons,lo),q(lats,lo)],[q(lons,hi),q(lats,hi)]);
-      moved=true;stopSpin();closeStart();$("sm").textContent="";
+      moved=true;exitIntro();stopSpin();closeStart();$("sm").textContent="";
       map.jumpTo({pitch:0,bearing:0});
       map.fitBounds(bb,{padding:{top:70,left:30,right:30,bottom:$("side").offsetHeight+30},maxZoom:st.city?11:(st.state?7:5),duration:2200,essential:true});
     };
@@ -314,11 +344,11 @@ map.on("load",async()=>{
       if(!navigator.geolocation){$("sm").textContent="Seu navegador não permite localização.";return;}
       $("sm").textContent="Obtendo localização…";
       navigator.geolocation.getCurrentPosition(p=>{
-        moved=true;stopSpin();closeStart();$("sm").textContent="";
-        map.flyTo({center:[p.coords.longitude,p.coords.latitude],zoom:8,pitch:0,curve:1.6,speed:.8,essential:true,padding:{bottom:$("side").offsetHeight+16}});
+        moved=true;exitIntro();stopSpin();closeStart();$("sm").textContent="";
+        map.flyTo({center:[p.coords.longitude,p.coords.latitude],zoom:8,pitch:0,curve:1.6,speed:.8,essential:true,padding:{...noPad,bottom:$("side").offsetHeight+16}});
       },()=>{$("sm").textContent="Não foi possível obter a localização (exige https ou localhost e permissão).";},{timeout:10000});
     };
-    if(innerWidth<=700){$("start").hidden=false;startUI();}
+    
 
     /* ===== Celular: lista recolhível, tela cheia e desligar ===== */
     function setList(on){document.body.classList.toggle("list",on);$("lst").textContent=on?"✕ Lista":"☰ Lista";}
@@ -330,7 +360,7 @@ map.on("load",async()=>{
     let fsOff=false;
     if(!canFS)$("fs").remove(); // iPhone/Safari: sem tela cheia na web (use "Adicionar à Tela de Início")
     ["pointerup","click"].forEach(ev=>addEventListener(ev,e=>{if(e.target&&e.target.closest&&e.target.closest("#map"))return;if(innerWidth<=700&&canFS&&!fsOff&&!inFS())enterFS();},true));
-    const fsChange=()=>{const f=$("fs");if(f)f.textContent=inFS()?"Minimizar":"Tela cheia";if(!inFS())fsOff=true;};
+    const fsChange=()=>{const f=$("fs");if(inFS()){try{screen.orientation.lock("portrait").catch(()=>{});}catch{}}if(f)f.textContent=inFS()?"Minimizar":"Tela cheia";if(!inFS())fsOff=true;};
     document.addEventListener("fullscreenchange",fsChange);document.addEventListener("webkitfullscreenchange",fsChange);
     if($("fs"))$("fs").onclick=()=>{if(inFS()){fsOff=true;exitFS();}else{fsOff=false;enterFS();}};
     $("pwr").onclick=()=>{
@@ -340,7 +370,7 @@ map.on("load",async()=>{
       stopSpin();setList(false);fsOff=true;exitFS();$("off").hidden=false;
       try{window.close();}catch{}
     };
-    $("on").onclick=()=>{$("off").hidden=true;fsOff=false;spinning=false;$("spin").textContent="Girar: off";enterFS();$("start").hidden=false;startUI();};
+    $("on").onclick=()=>{$("off").hidden=true;fsOff=false;lastAct=0;enterFS();$("start").hidden=false;startUI();};
 
     function paintFavMap(){const src=map.getSource("favs");if(src)src.setData({type:"FeatureCollection",features:favs.map(s=>({type:"Feature",geometry:{type:"Point",coordinates:[s.lon,s.lat]},properties:{id:s.id}}))});}
 
@@ -353,7 +383,7 @@ map.on("load",async()=>{
           const c=new AbortController(),t=setTimeout(()=>c.abort(),3500);
           const d=await(await fetch(u,{signal:c.signal})).json();clearTimeout(t);
           const ll=f(d);
-          if(ll&&Number.isFinite(ll[0])&&Number.isFinite(ll[1])){HOME.center=ll;if(!selected&&!moved)map.easeTo({center:ll,zoom:HOME.zoom,duration:1500});return;}
+          if(ll&&Number.isFinite(ll[0])&&Number.isFinite(ll[1])){HOME.center=ll;if(intro&&!moved)map.setCenter([ll[0],ll[1]*.3]);else if(!selected&&!moved)map.easeTo({center:ll,zoom:HOME.zoom,duration:1500});return;}
         }catch{}
       }
     })();
@@ -362,6 +392,56 @@ map.on("load",async()=>{
     const UFS="AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" ");
     const UFMAP=new Map();UFN.forEach((n,i)=>{UFMAP.set(norm(n),n);UFMAP.set(UFS[i].toLowerCase(),n);});
     function canonState(cc,v){return cc==="BR"&&v?(UFMAP.get(norm(v))||v):v;}
+
+    /* ===== Rádios fora do ar: filtro na carga + remoção quando falham ===== */
+    let started=false,watch=null,bad={};
+    try{bad=JSON.parse(localStorage.getItem("radiomaps:bad")||"{}");}catch{}
+    const isBad=id=>bad[id]&&Date.now()-bad[id]<864e5; // lembra por 24 h
+    function markBad(id){bad[id]=Date.now();try{localStorage.setItem("radiomaps:bad",JSON.stringify(bad));}catch{}}
+    audio.addEventListener("playing",()=>{started=true;clearTimeout(watch);});
+    function okStream(s){
+      if(s.lastcheckok!==undefined&&Number(s.lastcheckok)!==1)return false;
+      const t=Date.parse(s.lastcheckoktime_iso8601||"");if(t&&Date.now()-t>7*864e5)return false; // sem sucesso há mais de 7 dias
+      if(Number(s.hls)===1&&!document.createElement("audio").canPlayType("application/vnd.apple.mpegurl"))return false; // HLS não toca no Chrome/Android
+      return true;
+    }
+    function pushStations(){
+      stations=stations.filter(x=>!isBad(x.id));
+      map.getSource("stations").setData({type:"FeatureCollection",features:stations.map((s,i)=>({type:"Feature",geometry:{type:"Point",coordinates:[s.lon,s.lat]},properties:{i}}))});
+    }
+    function failStation(s){
+      if(!selected||selected.id!==s.id||!navigator.onLine)return;
+      clearTimeout(watch);audio.pause();markBad(s.id);
+      $("pl2").textContent="Rádio indisponível no momento — removida da lista.";
+      selected=null;map.getSource("sel").setData({type:"FeatureCollection",features:[]});
+      pushStations();refresh(map.getCenter());
+    }
+
+    /* ===== 2D / 3D ===== */
+    $("b2").onclick=()=>{exitIntro();map.easeTo({pitch:0,bearing:0,duration:700});};
+    $("b3").onclick=()=>{exitIntro();map.easeTo({pitch:62,zoom:Math.max(map.getZoom(),5),duration:900});};
+    map.on("pitchend",()=>{const p=map.getPitch();$("b2").classList.toggle("on",p<5);$("b3").classList.toggle("on",p>=5);});
+
+    /* ===== Cache no navegador (IndexedDB) ===== */
+    const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open("radiomaps",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
+    async function kvGet(k){try{const db=await idb();return await new Promise(res=>{const q=db.transaction("kv").objectStore("kv").get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null);});}catch{return null;}}
+    async function kvSet(k,v){try{const db=await idb();db.transaction("kv","readwrite").objectStore("kv").put(v,k);}catch{}}
+
+    /* ===== Cidades: geocodificação reversa (MapTiler) com cache ===== */
+    let geo={},geoBusy=false;try{geo=JSON.parse(localStorage.getItem("radiomaps:geo")||"{}");}catch{}
+    const cell=s=>(Math.round(s.lat*20)/20)+","+(Math.round(s.lon*20)/20);
+    function applyGeo(){stations.forEach(s=>{if(!s.city){const c=geo[cell(s)];if(c)s.city=c;}});}
+    async function resolveCities(){
+      if(geoBusy||!st.state)return;
+      const q=[...new Set(stations.filter(s=>s.cc===st.cc&&s.state===st.state&&!s.city&&!geo[cell(s)]).map(cell))].slice(0,500);
+      if(!q.length){applyGeo();startUI();return;}
+      geoBusy=true;startUI();
+      const worker=async()=>{while(q.length){const k=q.pop(),[la,lo]=k.split(",");
+        try{const r=await fetch(`https://api.maptiler.com/geocoding/${lo},${la}.json?key=${MAPTILER_KEY}&types=municipality&language=pt&limit=1`);const f=((await r.json()).features||[])[0];if(f)geo[k]=f.text||f.place_name;}catch{}}};
+      await Promise.all(Array.from({length:6},worker));
+      try{localStorage.setItem("radiomaps:geo",JSON.stringify(geo));}catch{}
+      geoBusy=false;applyGeo();startUI();
+    }
 </script>
 </body>
 </html>
