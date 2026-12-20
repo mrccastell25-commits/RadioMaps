@@ -124,9 +124,15 @@ body.intro #startBtn{left:50%;transform:translateX(-50%);top:auto;bottom:9%;padd
 @media(max-width:700px){
 #splash{align-items:center}#splash .sc{padding:0 20px}#splash .sc b,#splash .sc i{display:none}
 #hero{top:calc(8% + env(safe-area-inset-top,0px))}
-.top{left:8px;right:8px;max-width:none;flex-wrap:nowrap;justify-content:center;gap:6px}
-.top button{flex:0 1 auto;font-size:15px;padding:11px 12px;min-width:0}
-.ctl{gap:8px}#lst,#rnd{padding:9px 12px!important}
+.top{left:8px;right:8px;max-width:none;flex-wrap:nowrap;gap:6px}
+.top button{flex:1 1 0;min-width:0;height:48px;padding:0 4px;font-size:15px;display:flex;align-items:center;justify-content:center}
+.top button svg{width:24px;height:24px}
+.ctl{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.ctl button{height:48px;min-width:0}
+#prev,#pp,#next{grid-column:span 2;font-size:24px}
+#lst,#rnd{grid-column:span 3;padding:0 8px!important;font-size:16px!important}
+#rnd{background:linear-gradient(90deg,#7c3aed,#c026d3)!important;color:#fff!important;border:0!important;box-shadow:0 0 12px #c026d366}
+#vol{grid-column:span 6;order:9;flex:none}
 }
 #sug{display:flex;gap:8px;margin:0 0 6px}#sug[hidden]{display:none}
 @keyframes blink{50%{opacity:.15}}.blink{animation:blink .8s ease-in-out infinite;color:#ff6b6b!important}
@@ -449,7 +455,7 @@ map.on("load",async()=>{
     
 
     /* ===== Celular: lista recolhível, tela cheia e desligar ===== */
-    function setList(on){document.body.classList.toggle("list",on);$("lst").textContent=innerWidth<=700?(on?"✕":"☰"):(on?"✕ Lista":"☰ Lista");}
+    function setList(on){document.body.classList.toggle("list",on);$("lst").textContent=on?"✕ Lista":"☰ Lista";}
     $("lst").onclick=()=>setList(!document.body.classList.contains("list"));
     const FSE=document.documentElement, canFS=!!(FSE.requestFullscreen||FSE.webkitRequestFullscreen);
     const inFS=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
@@ -458,7 +464,7 @@ map.on("load",async()=>{
     let fsOff=false;
     if(!canFS)$("fs").remove(); // iPhone/Safari: sem tela cheia na web (use "Adicionar à Tela de Início")
     ["pointerup","click"].forEach(ev=>addEventListener(ev,e=>{if(e.target&&e.target.closest&&e.target.closest("#map"))return;if(innerWidth<=700&&canFS&&!fsOff&&!inFS())enterFS();},true));
-    const fsChange=()=>{const f=$("fs");if(inFS()){try{screen.orientation.lock("portrait").catch(()=>{});}catch{}}if(f)f.textContent=innerWidth<=700?(inFS()?"⤡":"⛶"):(inFS()?"Minimizar":"Tela cheia");if(!inFS())fsOff=true;};
+    const fsChange=()=>{const f=$("fs");if(inFS()){try{screen.orientation.lock("portrait").catch(()=>{});}catch{}}if(f)f.innerHTML=inFS()?ICON_EXIT:ICON_FS;if(!inFS())fsOff=true;};
     document.addEventListener("fullscreenchange",fsChange);document.addEventListener("webkitfullscreenchange",fsChange);
     if($("fs"))$("fs").onclick=()=>{if(inFS()){fsOff=true;exitFS();}else{fsOff=false;enterFS();}};
     $("pwr").onclick=()=>{
@@ -681,7 +687,12 @@ map.on("load",async()=>{
     if(window.visualViewport){const vv=visualViewport,upd=()=>{const kb=Math.max(0,innerHeight-vv.height-vv.offsetTop);
       document.documentElement.style.setProperty("--kb",kb+"px");document.documentElement.style.setProperty("--vvh",vv.height+"px");};
       vv.addEventListener("resize",upd);vv.addEventListener("scroll",upd);upd();}
-    if(innerWidth<=700){$("home").textContent="Global";$("pwr").textContent="⏻";if($("fs"))$("fs").textContent="⛶";$("rnd").textContent="🎲";$("enter").textContent="ENTRAR";setList(false);}
+    const SV='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">';
+    const ICON_FS=SV+'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',ICON_EXIT=SV+'<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',ICON_PWR=SV+'<path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>';
+    if(innerWidth<=700){$("home").textContent="Global";$("enter").textContent="ENTRAR";}
+    $("pwr").innerHTML=ICON_PWR;$("pwr").setAttribute("aria-label","Sair");
+    if($("fs")){$("fs").innerHTML=ICON_FS;$("fs").setAttribute("aria-label","Tela cheia");}
+    setList(false);
 </script>
 </body>
 </html>
