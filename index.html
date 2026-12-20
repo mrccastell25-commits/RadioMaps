@@ -154,9 +154,9 @@ map.on("style.load",()=>{
 map.on("load",async()=>{
   map.addSource("stations",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
   map.addSource("sel",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
-  map.addLayer({id:"glow",type:"circle",source:"stations",paint:{"circle-radius":["interpolate",["linear"],["zoom"],1,6,5,10,10,18,16,26],"circle-color":"#ffb84d","circle-opacity":.14,"circle-blur":1}});
-  map.addLayer({id:"glow2",type:"circle",source:"stations",paint:{"circle-radius":["interpolate",["linear"],["zoom"],1,3,5,5,10,9,16,13],"circle-color":"#ffd27a","circle-opacity":.3,"circle-blur":.8}});
-  map.addLayer({id:"pt",type:"circle",source:"stations",paint:{"circle-radius":["interpolate",["linear"],["zoom"],1,1,5,1.8,10,3,16,5],"circle-color":"#fff3c4","circle-opacity":.95}});
+  map.addLayer({id:"glow",type:"circle",source:"stations",paint:{"circle-radius":["interpolate",["linear"],["zoom"],1,9,5,13,10,20,16,28],"circle-color":"#ffb84d","circle-opacity":.2,"circle-blur":1}});
+  map.addLayer({id:"glow2",type:"circle",source:"stations",paint:{"circle-radius":["interpolate",["linear"],["zoom"],1,5,5,7,10,11,16,15],"circle-color":"#ffd27a","circle-opacity":.4,"circle-blur":.7}});
+  map.addLayer({id:"pt",type:"circle",source:"stations",paint:{"circle-radius":["interpolate",["linear"],["zoom"],1,2.2,3,2.6,5,3.2,10,4.5,16,6],"circle-color":"#fff3c4","circle-opacity":1,"circle-stroke-color":"#ff9f1c","circle-stroke-width":.7,"circle-stroke-opacity":.7}});
   map.addSource("favs",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
   map.addLayer({id:"fav-c",type:"circle",source:"favs",paint:{"circle-radius":["interpolate",["linear"],["zoom"],1,4.5,8,6],"circle-color":"#ff2d3d","circle-stroke-color":"#fff","circle-stroke-width":1.5}});
   {const img=new Image(64,64);
