@@ -118,8 +118,8 @@ body.intro #startBtn{left:50%;transform:translateX(-50%);top:auto;bottom:9%;padd
 #splash .sc i{display:block;font-style:normal;font-size:clamp(11px,2vw,16px);letter-spacing:.4em;color:#7dd3fc;margin:10px 0 22px}
 #enter{padding:16px 40px;border:0;border-radius:14px;background:linear-gradient(90deg,#06b6d4,#7c3aed);color:#fff;font-size:18px;font-weight:800;letter-spacing:.1em;box-shadow:0 0 22px #22d3ee99;cursor:pointer}
 #enter:disabled{opacity:.6;cursor:default;box-shadow:none}
-#bgmBtn{display:none;position:fixed;z-index:46;top:calc(10px + env(safe-area-inset-top,0px));right:10px;width:46px;height:46px;border-radius:50%;border:1px solid #22d3ee88;background:#08122acc;color:#fff;font-size:20px;cursor:pointer}
-body.has-bgm #bgmBtn{display:block}
+#splash.playing .sc{opacity:0;pointer-events:none;transition:opacity .6s}
+@media(max-width:700px){#splash video{display:none}}
 </style>
 </head>
 <body>
@@ -152,9 +152,8 @@ body.has-bgm #bgmBtn{display:block}
  </div>
 </div>
 <div id="off" hidden><div>📻 RadioMaps desligado</div><button id="on">Ligar</button></div>
-<div id="splash"><video id="sv" src="abertura.mp4" muted playsinline autoplay loop preload="auto"></video><div class="sc"><b>RADIOMAPS</b><i>SINTONIZE O PLANETA</i><button id="enter" disabled>Carregando…</button></div></div>
-<audio id="bgm" src="abertura.mp3" loop preload="auto"></audio>
-<button id="bgmBtn" aria-label="Ligar ou desligar o som da abertura">🔊</button>
+<div id="splash"><video id="sv" muted playsinline preload="auto"></video><div class="sc"><b>RADIOMAPS</b><i>SINTONIZE O PLANETA</i><button id="enter">INICIAR</button></div></div>
+<audio id="bgm" src="abertura.mp3" preload="auto"></audio>
 <div id="loading"><div class="sp" id="ld-sp"></div><b id="ld-t">Carregando estações…</b><small id="ld-s"></small><button id="ld-b" hidden>Tentar novamente</button></div>
 <div id="rot">📱 Gire o aparelho para a posição vertical</div>
 <audio id="audio" preload="none"></audio>
@@ -173,7 +172,7 @@ map.addControl(new maplibregl.AttributionControl({compact:true}),"bottom-left");
 map.on("error",e=>console.error(e.error||e));
 let intro=true; document.body.classList.add("intro");
 const noPad={top:0,bottom:0,left:0,right:0};
-const exitIntro=()=>{if(!intro)return;intro=false;document.body.classList.remove("intro");stopBgm();};
+const exitIntro=()=>{if(!intro)return;intro=false;document.body.classList.remove("intro");if(!bgm.paused)fadeTo(bgm,0,800,()=>bgm.pause());};
 const introView=c=>{ // desktop: globo grande e inclinado (como o botão 3D); celular: metade de cima
   const D=innerWidth>700,R=D?Math.max(Math.min(innerWidth*.62,innerHeight*.8),innerWidth*.38):Math.min(innerWidth*.95,innerHeight*.8),z0=Math.log2(R/81.5);
   return{center:c,zoom:D?Math.max(1.6,z0-.4):Math.max(.9,z0),pitch:D?62:0,bearing:0,padding:D?{top:0,bottom:0,left:0,right:0}:{top:innerHeight*.95,bottom:0,left:0,right:0}};};
@@ -510,7 +509,7 @@ map.on("load",async()=>{
 
     /* ===== Tela de carregamento: bloqueia o app até as estações estarem prontas ===== */
     let filterActive=false;
-    const hideLoading=()=>{splashReady();$("loading").hidden=true;if(intro)map.jumpTo(introView(map.getCenter()));};
+    const hideLoading=()=>{$("loading").hidden=true;if(intro)map.jumpTo(introView(map.getCenter()));};
     function loadFail(msg){$("splash").hidden=true;$("ld-sp").hidden=true;$("ld-t").textContent=msg;$("ld-s").textContent="Verifique a conexão e tente de novo.";$("ld-b").hidden=false;}
     $("ld-b").onclick=()=>location.reload();
     setTimeout(()=>{if(!$("loading").hidden&&!stations.length)loadFail("Está demorando mais que o normal.");},45000);
@@ -587,17 +586,29 @@ map.on("load",async()=>{
       if(searchRes.length&&!$("v-search").hidden){const k=navCtx;doSearch();navCtx=k;}
     }
 
-    /* ===== Abertura: vídeo (sem som) + música ===== */
-    const bgm=$("bgm");
+    /* ===== Abertura: toque inicial (tela cheia + áudio) → vídeo sem som + música uma única vez ===== */
+    const bgm=$("bgm");let splashDone=false;
     function fadeTo(a,to,ms,done){const from=a.volume,t0=Date.now(),id=setInterval(()=>{const k=Math.min(1,(Date.now()-t0)/ms);a.volume=Math.max(0,Math.min(1,from+(to-from)*k));if(k>=1){clearInterval(id);done&&done();}},50);}
-    function splashReady(){$("enter").disabled=false;$("enter").textContent="ENTRAR";}
-    function stopBgm(){if(bgm.paused){document.body.classList.remove("has-bgm");return;}fadeTo(bgm,0,1200,()=>{bgm.pause();document.body.classList.remove("has-bgm");});}
-    $("enter").onclick=()=>{
-      bgm.volume=0;bgm.muted=false;
-      bgm.play().then(()=>{document.body.classList.add("has-bgm");$("bgmBtn").textContent="🔊";fadeTo(bgm,.55,2500);}).catch(()=>{});
+    function finishSplash(){
+      if(splashDone)return;splashDone=true;
+      fadeTo(bgm,0,1500,()=>bgm.pause());
       $("splash").classList.add("out");setTimeout(()=>{$("splash").hidden=true;$("sv").pause();},950);
+    }
+    $("enter").onclick=ev=>{
+      ev.stopPropagation();
+      fsOff=false;enterFS(); // tela cheia (onde o navegador permitir); o mesmo toque também libera o áudio do app
+      bgm.currentTime=0;bgm.volume=0;bgm.play().then(()=>fadeTo(bgm,.6,800)).catch(()=>{});
+      if(innerWidth<=700){ // celular: só a música (uma vez, até o fim); sem vídeo
+        splashDone=true;$("splash").classList.add("out");setTimeout(()=>{$("splash").hidden=true;},950);
+        bgm.ontimeupdate=()=>{if(bgm.duration&&bgm.duration-bgm.currentTime<1.5&&!bgm._f){bgm._f=1;fadeTo(bgm,0,1400);}};
+        return;
+      }
+      $("splash").classList.add("playing");
+      const v=$("sv");v.currentTime=0;v.play().catch(finishSplash);
+      $("splash").onclick=finishSplash; // toque durante o vídeo = pular
     };
-    $("bgmBtn").onclick=()=>{bgm.muted=!bgm.muted;$("bgmBtn").textContent=bgm.muted?"🔇":"🔊";};
+    if(innerWidth>700)$("sv").src="abertura.mp4"; // desktop: carrega o vídeo
+    $("sv").onended=finishSplash;
     $("sv").onerror=()=>{$("sv").style.display="none";}; // sem o arquivo de vídeo, a abertura segue só com o título
 </script>
 </body>
