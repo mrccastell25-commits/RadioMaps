@@ -330,7 +330,15 @@ map.on("load",async()=>{
     function play(s,retry){
       let u=s.url; if(location.protocol==="https:"&&u.startsWith("http:"))u=u.replace("http:","https:");curSrc=new URL(u,location.href).href;
       if(hlsObj){hlsObj.destroy();hlsObj=null;}
-      if(/\.m3u8(\?|$)/i.test(u)&&window.Hls&&Hls.isSupported()){hlsObj=new Hls();hlsObj.loadSource(u);hlsObj.attachMedia(audio);hlsObj.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal)failStation(s);});}
+      if(/\.m3u8(\?|$)/i.test(u)&&window.Hls&&Hls.isSupported()){
+        const h=hlsObj=new Hls({lowLatencyMode:false});let rec=0;
+        h.on(Hls.Events.ERROR,(e,d)=>{if(!d||!d.fatal||hlsObj!==h)return;
+          if(d.type===Hls.ErrorTypes.NETWORK_ERROR&&rec<2){rec++;h.startLoad();return;}
+          if(d.type===Hls.ErrorTypes.MEDIA_ERROR&&rec<2){rec++;h.recoverMediaError();return;}
+          failStation(s);});
+        h.on(Hls.Events.MANIFEST_PARSED,()=>{if(hlsObj===h)audio.play().catch(()=>{});});
+        h.loadSource(u);h.attachMedia(audio);
+      }
       else{audio.src=u; audio.load();}
       $("pl2").classList.remove("blink");$("pl2").textContent="Sintonizando…";
       started=false;clearTimeout(watch);watch=setTimeout(()=>{if(!started)failStation(s);},retry?12000:25000);
@@ -493,8 +501,9 @@ map.on("load",async()=>{
     /* ===== Rádios fora do ar: filtro na carga + remoção quando falham ===== */
     let started=false,watch=null,bad={};
     try{bad=JSON.parse(localStorage.getItem("radiomaps:bad")||"{}");}catch{}
-    const isBad=id=>bad[id]&&Date.now()-bad[id]<864e5; // lembra por 24 h
-    function markBad(id){bad[id]=Date.now();try{localStorage.setItem("radiomaps:bad",JSON.stringify(bad));}catch{}}
+    const durOf=n=>[9e5,72e5,864e5][Math.min(n,3)-1]; // 1ª falha: 15 min · 2ª: 2 h · 3ª ou mais: 24 h
+    const isBad=id=>{const b=bad[id];if(!b)return false;const o=typeof b==="number"?{t:b,n:3}:b;return Date.now()-o.t<durOf(o.n);};
+    function markBad(id){const b=bad[id],n=(b&&typeof b==="object"?b.n:0)+1;bad[id]={t:Date.now(),n};try{localStorage.setItem("radiomaps:bad",JSON.stringify(bad));}catch{}}
     audio.addEventListener("playing",()=>{started=true;clearTimeout(watch);if(selected)selected._try=0;});
     function okStream(s){
       const t=Date.parse(s.lastcheckoktime_iso8601||"");if(t&&Date.now()-t>30*864e5)return false; // sem sucesso há mais de 30 dias
@@ -508,6 +517,7 @@ map.on("load",async()=>{
     function failStation(s){
       if(!selected||selected.id!==s.id||!navigator.onLine)return;
       if(!s._try){s._try=1;$("pl2").textContent="Tentando novamente…";play(s,true);return;}
+      try{console.warn("[RadioMaps] fora do ar:",s.name,"| cadastro:",s.url,"| tocando:",curSrc);}catch{}
       clearTimeout(watch);audio.pause();markBad(s.id);markBad(urlKey(s));updRst();
       $("pl2").textContent="Estação fora do ar";$("pl2").classList.add("blink");setTimeout(()=>$("pl2").classList.remove("blink"),4000);
       if(!tuning&&camBefore&&lastAct<=selAt&&Date.now()-selAt<10000)map.easeTo({...camBefore,duration:900}); // não deixa o mapa em um ponto sem rádio
@@ -646,7 +656,7 @@ map.on("load",async()=>{
     $("sv").onerror=()=>{$("sv").style.display="none";}; // sem o arquivo de vídeo, a abertura segue só com o título
 
     /* ===== Rádio indisponível: marca por código e por endereço do stream ===== */
-    const urlKey=s=>"u:"+String(s.url||"").replace(/^https?:\/\//i,"").replace(/\/+$/,"").toLowerCase();
+    const urlKey=s=>"u:"+String(s.url||"").replace(/\/+$/,"").toLowerCase();
     const dead=s=>isBad(s.id)||isBad(urlKey(s));
     function flySel(s,fast){
       map.flyTo({center:[s.lon,s.lat],zoom:map.getMaxZoom(),pitch:40,curve:fast?1.4:1.7,speed:fast?1.3:.7,essential:true,padding:{...noPad,...(innerWidth>700?{left:document.body.classList.contains("list")?420:0}:{bottom:$("side").offsetHeight+16})}});
