@@ -315,7 +315,7 @@ map.on("load",async()=>{
     const uniq=(arr,k)=>{const m=new Map();arr.forEach(x=>{if(x[k])m.set(x[k],(m.get(x[k])||0)+1);});return[...m].sort((a,b)=>b[1]-a[1]).map(x=>x[0]);};
     function box(id,title,items,sel,pick,empty){const b=$(id);b.replaceChildren(el("div","bh",title));const l=el("div","bl");
       if(!items.length)l.append(el("div","msg",empty));
-      items.forEach(it=>{const r=el("div","bi"+(it.v===sel?" on":""));r.append(el("span","",it.t));if(it.v===sel)r.append(el("b","","✓"));r.onclick=()=>pick(it.v);l.append(r);});b.append(l);}
+      [...items.filter(it=>it.v===sel),...items.filter(it=>it.v!==sel)].forEach(it=>{const r=el("div","bi"+(it.v===sel?" on":""));r.append(el("span","",it.t));if(it.v===sel)r.append(el("b","","✓"));r.onclick=()=>pick(it.v);l.append(r);});b.append(l);}
     function startUI(){
       $("c-br").classList.toggle("on",!st.other);$("c-ot").classList.toggle("on",st.other);
       $("b-country").hidden=!st.other;
