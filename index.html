@@ -195,10 +195,11 @@ map.on("load",async()=>{
     }
     async function fetchFromRadioBrowser() {
       const base = "https://de1.api.radio-browser.info/json/stations/search?hidebroken=true&has_geo_info=true&order=clickcount&reverse=true";
+      const baseAll = base.replace("&has_geo_info=true","");
       const queries = [
         `${base}&limit=3000`,                                   // top mundial
-        `${base}&countrycode=BR&limit=8000`,                    // Brasil
-        `${base}&countrycode=BR&state=Rio%20Grande%20do%20Sul&limit=3000` // RS
+        `${baseAll}&countrycode=BR&limit=8000`,                    // Brasil
+        `${baseAll}&countrycode=BR&state=Rio%20Grande%20do%20Sul&limit=3000` // RS
       ];
       const parts = await Promise.all(queries.map(async (u) => {
         try { const r = await fetch(u, { headers: { Accept: "application/json" } }); return r.ok ? r.json() : []; }
@@ -209,7 +210,7 @@ map.on("load",async()=>{
       for (const s of parts.flat()) byId.set(s.stationuuid, s);
       return { source: "Radio Browser", list: [...byId.values()].filter(okStream).map(s => ({
         id: s.stationuuid, name: s.name, city: "", state: s.state, country: s.country, cc: s.countrycode,
-        lat: Number(s.geo_lat), lon: Number(s.geo_long), logo: s.favicon, url: s.url_resolved
+        ...geoOf(s), logo: s.favicon, url: s.url_resolved
       })) };
     }
     function applyList(list,note){
@@ -218,13 +219,13 @@ map.on("load",async()=>{
     }
     async function loadStations(){
       $("ld-s").textContent="Procurando no cache do navegador…";
-      const cached=await kvGet("stations");
+      const cached=await kvGet("stations2");
       if(!(cached&&cached.list&&cached.list.length))$("ld-s").textContent="Baixando o catálogo de rádios (só na primeira vez; depois fica no cache).";
       if(cached&&cached.list&&cached.list.length){applyList(cached.list," (cache)");hideLoading();if(Date.now()-cached.ts<6*36e5)return;}
       try{
         let res;try{if(!RADIOMAPS_API)throw 0;res=await fetchFromRadioMaps();}catch{res=await fetchFromRadioBrowser();}
-        const list=res.list.filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lon)&&s.url).map(s=>({id:s.id||s.url,name:s.name||"Rádio sem nome",city:s.city||"",state:canonState(s.cc,s.state||""),country:s.country||"",cc:s.cc||"",lat:s.lat,lon:s.lon,logo:s.logo||"",url:s.url}));
-        applyList(list);hideLoading();kvSet("stations",{ts:Date.now(),list});
+        const list=res.list.filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lon)&&s.url).map(s=>({id:s.id||s.url,name:s.name||"Rádio sem nome",city:s.city||"",state:canonState(s.cc,s.state||""),country:s.country||"",cc:s.cc||"",lat:s.lat,lon:s.lon,approx:!!s.approx,logo:s.logo||"",url:s.url}));
+        applyList(list);hideLoading();kvSet("stations2",{ts:Date.now(),list});
       }catch(e){console.error(e);if(!stations.length)loadFail("Não foi possível carregar o catálogo de rádios.");}
     }
 
@@ -244,7 +245,7 @@ map.on("load",async()=>{
       if(!view)return;const {place,here,rest}=view,pName=place.city||place.state||place.country||"Perto daqui";
       $("pt").textContent=pName;$("ps").textContent=[place.state&&place.city?place.state:"",place.country].filter(Boolean).join(" · ")||"—";
       setImg($("av"),{name:pName});clock(place.lon);
-      const v=$("v-explore");v.replaceChildren();const sub=s=>[s.city,s.state,s.country].filter(Boolean).join(" · ");
+      const v=$("v-explore");v.replaceChildren();const sub=s=>[s.city,s.state,s.country].filter(Boolean).join(" · ")+(s.approx?" · local aproximado":"");
       if(selected){v.append(el("h2","","Tocando agora"),row(selected,sub(selected)));}
       const other=x=>!selected||x[1].id!==selected.id;
       v.append(el("h2","","Estações em "+pName));here.filter(other).forEach(x=>v.append(row(x[1],sub(x[1]))));
@@ -474,6 +475,16 @@ map.on("load",async()=>{
       },()=>{},{timeout:15000,maximumAge:36e5});
     }
     askLocation();
+
+    /* ===== Rádios sem coordenadas (Brasil): ponto genérico em Porto Alegre ===== */
+    const PA={lat:-30.0346,lon:-51.2177};
+    function approxPos(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))>>>0;const a=(h%360)*Math.PI/180,r=.02+((h>>>9)%100)/100*.1;return{lat:PA.lat+r*Math.sin(a),lon:PA.lon+r*Math.cos(a)};} // espalha ~2–13 km para não empilharem
+    function geoOf(s){
+      const la=Number(s.geo_lat),lo=Number(s.geo_long);
+      if(s.geo_lat!=null&&s.geo_long!=null&&Number.isFinite(la)&&Number.isFinite(lo)&&(la||lo))return{lat:la,lon:lo,approx:false};
+      if(s.countrycode==="BR"){const p=approxPos(s.stationuuid);return{lat:p.lat,lon:p.lon,approx:true};}
+      return{lat:NaN,lon:NaN,approx:false};
+    }
 </script>
 </body>
 </html>
