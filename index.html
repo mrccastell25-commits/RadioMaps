@@ -96,6 +96,12 @@ body.intro #startBtn{left:50%;transform:translateX(-50%);top:auto;bottom:9%;padd
 #rot{display:none;position:fixed;inset:0;z-index:50;background:#030712;color:#dff6ff;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:18px}
 @media(orientation:landscape) and (max-height:500px) and (pointer:coarse){#rot{display:flex}}
 @media(min-width:701px){#start{align-items:center}#start>*{width:100%;max-width:560px}}
+#loading{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(3,7,18,.9);backdrop-filter:blur(6px);color:#dff6ff;text-align:center;padding:20px}
+#loading[hidden]{display:none}
+#loading .sp{width:56px;height:56px;border-radius:50%;border:3px solid #22d3ee33;border-top-color:#22d3ee;animation:spn 1s linear infinite;box-shadow:0 0 18px #22d3ee66}
+@keyframes spn{to{transform:rotate(360deg)}}
+#loading b{letter-spacing:.2em;text-transform:uppercase;font-size:14px}#loading small{color:#7dd3fc;letter-spacing:.08em;max-width:320px}
+#loading button{padding:12px 22px;border-radius:10px;border:0;background:linear-gradient(90deg,#06b6d4,#7c3aed);color:#fff;font-weight:700;cursor:pointer}
 </style>
 </head>
 <body>
@@ -128,6 +134,7 @@ body.intro #startBtn{left:50%;transform:translateX(-50%);top:auto;bottom:9%;padd
  </div>
 </div>
 <div id="off" hidden><div>📻 RadioMaps desligado</div><button id="on">Ligar</button></div>
+<div id="loading"><div class="sp" id="ld-sp"></div><b id="ld-t">Carregando estações…</b><small id="ld-s"></small><button id="ld-b" hidden>Tentar novamente</button></div>
 <div id="rot">📱 Gire o aparelho para a posição vertical</div>
 <audio id="audio" preload="none"></audio>
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
@@ -145,7 +152,8 @@ let intro=true; document.body.classList.add("intro");
 const noPad={top:0,bottom:0,left:0,right:0};
 const exitIntro=()=>{if(!intro)return;intro=false;document.body.classList.remove("intro");};
 {const R=Math.min(innerWidth*.62,innerHeight*.8);
- map.jumpTo({center:[HOME.center[0],HOME.center[1]*.3],zoom:Math.max(.9,Math.log2(R/81.5)),pitch:0,bearing:0,padding:{top:innerHeight*.95,bottom:0,left:0,right:0}});}
+ const D=innerWidth>700,z0=Math.log2(R/81.5); // desktop: abre inclinado (como o botão 3D); celular: meio globo
+ map.jumpTo({center:[HOME.center[0],HOME.center[1]*(D?.6:.3)],zoom:D?Math.max(1.6,z0-.4):Math.max(.9,z0),pitch:D?62:0,bearing:0,padding:D?{top:0,bottom:0,left:0,right:0}:{top:innerHeight*.95,bottom:0,left:0,right:0}});}
 map.touchPitch.disable();map.touchZoomRotate.disableRotation();
 map.on("style.load",()=>{
   map.setProjection({type:"globe"});
@@ -206,16 +214,18 @@ map.on("load",async()=>{
     }
     function applyList(list,note){
       stations=list;applyGeo();pushStations();startUI();
-      $("v-explore").innerHTML='<div class="msg">'+stations.length+' estações'+(note||"")+'. Gire o globo e aproxime para ver as rádios da região.</div>';
+      if(!view)$("v-explore").innerHTML='<div class="msg">'+stations.length+' estações'+(note||"")+'. Gire o globo e aproxime para ver as rádios da região.</div>';
     }
     async function loadStations(){
+      $("ld-s").textContent="Procurando no cache do navegador…";
       const cached=await kvGet("stations");
-      if(cached&&cached.list&&cached.list.length){applyList(cached.list," (cache)");if(Date.now()-cached.ts<6*36e5)return;}
+      if(!(cached&&cached.list&&cached.list.length))$("ld-s").textContent="Baixando o catálogo de rádios (só na primeira vez; depois fica no cache).";
+      if(cached&&cached.list&&cached.list.length){applyList(cached.list," (cache)");hideLoading();if(Date.now()-cached.ts<6*36e5)return;}
       try{
         let res;try{if(!RADIOMAPS_API)throw 0;res=await fetchFromRadioMaps();}catch{res=await fetchFromRadioBrowser();}
         const list=res.list.filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lon)&&s.url).map(s=>({id:s.id||s.url,name:s.name||"Rádio sem nome",city:s.city||"",state:canonState(s.cc,s.state||""),country:s.country||"",cc:s.cc||"",lat:s.lat,lon:s.lon,logo:s.logo||"",url:s.url}));
-        applyList(list);kvSet("stations",{ts:Date.now(),list});
-      }catch(e){console.error(e);if(!stations.length)$("v-explore").innerHTML='<div class="msg">Não foi possível carregar o catálogo. Recarregue a página.</div>';}
+        applyList(list);hideLoading();kvSet("stations",{ts:Date.now(),list});
+      }catch(e){console.error(e);if(!stations.length)loadFail("Não foi possível carregar o catálogo de rádios.");}
     }
 
     /* ===== Painel ===== */
@@ -276,7 +286,7 @@ map.on("load",async()=>{
       selected=s; stopSpin();
       map.getSource("sel").setData({type:"Point",coordinates:[s.lon,s.lat]});
       $("pn").textContent=s.name; $("pl2").textContent=[s.city,s.state,s.country].filter(Boolean).join(", ")||"—";
-      setImg($("lg"),s); paintFav(); skipRef=true; if(order.some(x=>x.id===s.id))render(); else refresh({lat:s.lat,lng:s.lon});
+      setImg($("lg"),s); paintFav(); skipRef=true; if(order.some(x=>x.id===s.id))render(); else{filterActive=false;refresh({lat:s.lat,lng:s.lon});}
       map.flyTo({center:[s.lon,s.lat],zoom:map.getMaxZoom(),pitch:40,curve:1.7,speed:.7,essential:true,padding:{...noPad,...(innerWidth>700?{left:document.body.classList.contains("list")?420:0}:{bottom:$("side").offsetHeight+16})}});
       play(s);
     }
@@ -305,9 +315,9 @@ map.on("load",async()=>{
     map.on("mousedown",()=>interacting=true);map.on("touchstart",()=>interacting=true);
     map.on("mouseup",()=>interacting=false);map.on("touchend",()=>interacting=false);map.on("dragstart",stopSpin);
     map.on("zoomstart",e=>{if(e.originalEvent)lastAct=Date.now();});
-    map.on("moveend",()=>{if(skipRef){skipRef=false;return;}if(Date.now()-lastSpin<250||map.isMoving())return;refresh(map.getCenter());});
+    map.on("moveend",()=>{if(skipRef){skipRef=false;return;}if(filterActive||Date.now()-lastSpin<250||map.isMoving())return;refresh(map.getCenter());});
     
-    $("home").onclick=()=>{exitIntro();map.easeTo({...HOME,pitch:0,bearing:0,padding:noPad,duration:1000});};
+    $("home").onclick=()=>{filterActive=false;exitIntro();map.easeTo({...HOME,pitch:0,bearing:0,padding:noPad,duration:1000});};
 
     /* ===== Tela inicial (celular): país → estado → cidade ===== */
     const st={cc:"BR",state:"",city:"",other:false}, dn=new Intl.DisplayNames(["pt-BR"],{type:"region"});
@@ -328,7 +338,7 @@ map.on("load",async()=>{
     $("c-br").onclick=()=>{st.other=false;st.cc="BR";st.state=st.city="";startUI();};
     $("c-ot").onclick=()=>{st.other=true;startUI();};
     const closeStart=()=>{$("start").hidden=true;};
-    $("startBtn").onclick=()=>{$("start").hidden=false;startUI();};
+    $("startBtn").onclick=()=>{filterActive=false;$("start").hidden=false;startUI();};
     $("go").onclick=()=>{
       let l=stations.filter(x=>x.cc===st.cc);if(st.state)l=l.filter(x=>x.state===st.state);if(st.city)l=l.filter(x=>x.city===st.city);
       if(!l.length){$("sm").textContent="Nenhuma rádio encontrada para essa escolha.";return;}
@@ -336,7 +346,7 @@ map.on("load",async()=>{
       const lons=l.map(x=>x.lon).sort((m,n)=>m-n),lats=l.map(x=>x.lat).sort((m,n)=>m-n);
       const lo=l.length>20?.05:0,hi=l.length>20?.95:1; // descarta 5% de cada ponta (coordenadas erradas)
       const ttl=[...l].sort((m,n)=>m.name.localeCompare(n.name,"pt")).slice(0,300); // lista = estações do filtro
-      order=ttl;view={place:{city:st.city,state:st.city?st.state:(st.state||""),country:cn(st.cc),lon:l.reduce((a,x)=>a+x.lon,0)/l.length},here:ttl.map(x=>[0,x]),rest:[]};render();
+      filterActive=true;order=ttl;view={place:{city:st.city,state:st.city?st.state:(st.state||""),country:cn(st.cc),lon:l.reduce((a,x)=>a+x.lon,0)/l.length},here:ttl.map(x=>[0,x]),rest:[]};render();
       const bb=new maplibregl.LngLatBounds([q(lons,lo),q(lats,lo)],[q(lons,hi),q(lats,hi)]);
       moved=true;exitIntro();stopSpin();closeStart();$("sm").textContent="";
       map.jumpTo({pitch:0,bearing:0});skipRef=true;
@@ -444,6 +454,13 @@ map.on("load",async()=>{
       try{localStorage.setItem("radiomaps:geo",JSON.stringify(geo));}catch{}
       geoBusy=false;applyGeo();startUI();
     }
+
+    /* ===== Tela de carregamento: bloqueia o app até as estações estarem prontas ===== */
+    let filterActive=false;
+    const hideLoading=()=>{$("loading").hidden=true;};
+    function loadFail(msg){$("ld-sp").hidden=true;$("ld-t").textContent=msg;$("ld-s").textContent="Verifique a conexão e tente de novo.";$("ld-b").hidden=false;}
+    $("ld-b").onclick=()=>location.reload();
+    setTimeout(()=>{if(!$("loading").hidden&&!stations.length)loadFail("Está demorando mais que o normal.");},45000);
 </script>
 </body>
 </html>
