@@ -102,6 +102,7 @@ body.intro #startBtn{left:50%;transform:translateX(-50%);top:auto;bottom:9%;padd
 @keyframes spn{to{transform:rotate(360deg)}}
 #loading b{letter-spacing:.2em;text-transform:uppercase;font-size:14px}#loading small{color:#7dd3fc;letter-spacing:.08em;max-width:320px}
 #loading button{padding:12px 22px;border-radius:10px;border:0;background:linear-gradient(90deg,#06b6d4,#7c3aed);color:#fff;font-weight:700;cursor:pointer}
+.fav-m{cursor:pointer;line-height:0;filter:drop-shadow(0 1px 3px #000a);color:#ff2d3d}
 </style>
 </head>
 <body>
@@ -138,10 +139,12 @@ body.intro #startBtn{left:50%;transform:translateX(-50%);top:auto;bottom:9%;padd
 <div id="rot">📱 Gire o aparelho para a posição vertical</div>
 <audio id="audio" preload="none"></audio>
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.17/hls.min.js"></script>
 <script>
 const MAPTILER_KEY="rLgPaOQamQB8vhc1pfC1";
 const HOME={center:[-51.18,-29.9],zoom:1.8};
-const RADIOMAPS_API=""; // backend próprio: GET /stations → [{id,name,city,state,country,lat,lon,logo,url}]
+const RADIOMAPS_API="";
+const CUSTOM_STATIONS=[]; // rádios fixas, sem filtros: {id,name,city,state,country,cc:"BR",lat,lon,logo,url} // backend próprio: GET /stations → [{id,name,city,state,country,lat,lon,logo,url}]
 const $=id=>document.getElementById(id), audio=$("audio");
 let stations=[], selected=null, interacting=false, lastSel=0, lastAct=0, lastSpin=0, skipRef=false;
 const map=new maplibregl.Map({container:"map",style:`https://api.maptiler.com/maps/satellite/style.json?key=${MAPTILER_KEY}`,center:HOME.center,zoom:HOME.zoom,minZoom:.8,maxZoom:17,maxPitch:75,attributionControl:false});
@@ -167,12 +170,6 @@ map.on("load",async()=>{
   map.addLayer({id:"pt",type:"circle",source:"stations",paint:{"circle-radius":["interpolate",["linear"],["zoom"],1,2.2,3,2.6,5,3.2,10,4.5,16,6],"circle-color":"#fff3c4","circle-opacity":1,"circle-stroke-color":"#ff9f1c","circle-stroke-width":.7,"circle-stroke-opacity":.7}});
   map.addSource("favs",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
   map.addLayer({id:"fav-c",type:"circle",source:"favs",paint:{"circle-radius":["interpolate",["linear"],["zoom"],1,4.5,8,6],"circle-color":"#ff2d3d","circle-stroke-color":"#fff","circle-stroke-width":1.5}});
-  {const img=new Image(64,64);
-   img.onload=()=>{
-     if(!map.hasImage("heart"))map.addImage("heart",img,{pixelRatio:2});
-     if(!map.getLayer("fav-h"))map.addLayer({id:"fav-h",type:"symbol",source:"favs",layout:{"icon-image":"heart","icon-size":["interpolate",["linear"],["zoom"],1,.95,8,1.15],"icon-anchor":"bottom","icon-offset":[0,-4],"icon-allow-overlap":true,"icon-ignore-placement":true}},"ring");
-   };
-   img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path d="M32 56C8 38 4 22 12 13C19 6 28 9 32 17C36 9 45 6 52 13C60 22 56 38 32 56Z" fill="#ff2d3d" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/></svg>');}
   map.on("mouseenter","fav-h",()=>map.getCanvas().style.cursor="pointer");map.on("mouseleave","fav-h",()=>map.getCanvas().style.cursor="");
   paintFavMap();
   map.addLayer({id:"ring",type:"circle",source:"sel",paint:{"circle-radius":20,"circle-color":"rgba(0,0,0,0)","circle-stroke-color":"#ff2d3d","circle-stroke-width":3}});
@@ -219,13 +216,13 @@ map.on("load",async()=>{
     }
     async function loadStations(){
       $("ld-s").textContent="Procurando no cache do navegador…";
-      const cached=await kvGet("stations2");
+      const cached=await kvGet("stations3");
       if(!(cached&&cached.list&&cached.list.length))$("ld-s").textContent="Baixando o catálogo de rádios (só na primeira vez; depois fica no cache).";
       if(cached&&cached.list&&cached.list.length){applyList(cached.list," (cache)");hideLoading();if(Date.now()-cached.ts<6*36e5)return;}
       try{
         let res;try{if(!RADIOMAPS_API)throw 0;res=await fetchFromRadioMaps();}catch{res=await fetchFromRadioBrowser();}
-        const list=res.list.filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lon)&&s.url).map(s=>({id:s.id||s.url,name:s.name||"Rádio sem nome",city:s.city||"",state:canonState(s.cc,s.state||""),country:s.country||"",cc:s.cc||"",lat:s.lat,lon:s.lon,approx:!!s.approx,logo:s.logo||"",url:s.url}));
-        applyList(list);hideLoading();kvSet("stations2",{ts:Date.now(),list});
+        const list=[...CUSTOM_STATIONS,...res.list].filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lon)&&s.url).map(s=>({id:s.id||s.url,name:s.name||"Rádio sem nome",city:s.city||"",state:canonState(s.cc,s.state||""),country:s.country||"",cc:s.cc||"",lat:s.lat,lon:s.lon,approx:!!s.approx,logo:s.logo||"",url:s.url}));
+        applyList(list);hideLoading();kvSet("stations3",{ts:Date.now(),list});
       }catch(e){console.error(e);if(!stations.length)loadFail("Não foi possível carregar o catálogo de rádios.");}
     }
 
@@ -297,7 +294,10 @@ map.on("load",async()=>{
     ["touchend","pointerup","click"].forEach(ev=>addEventListener(ev,unlock,true));
     function play(s){
       let u=s.url; if(location.protocol==="https:"&&u.startsWith("http:"))u=u.replace("http:","https:");
-      audio.src=u; audio.load(); $("pl2").textContent="Sintonizando…";
+      if(hlsObj){hlsObj.destroy();hlsObj=null;}
+      if(/\.m3u8(\?|$)/i.test(u)&&window.Hls&&Hls.isSupported()){hlsObj=new Hls();hlsObj.loadSource(u);hlsObj.attachMedia(audio);hlsObj.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal)failStation(s);});}
+      else{audio.src=u; audio.load();}
+      $("pl2").textContent="Sintonizando…";
       started=false;clearTimeout(watch);watch=setTimeout(()=>{if(!started)failStation(s);},25000);
       const place=[s.city,s.state,s.country].filter(Boolean).join(", ")||"Ao vivo";
       audio.play().then(()=>$("pl2").textContent=place)
@@ -386,7 +386,14 @@ map.on("load",async()=>{
     };
     $("on").onclick=()=>{$("off").hidden=true;fsOff=false;lastAct=0;enterFS();$("start").hidden=false;startUI();};
 
-    function paintFavMap(){const src=map.getSource("favs");if(src)src.setData({type:"FeatureCollection",features:favs.map(s=>({type:"Feature",geometry:{type:"Point",coordinates:[s.lon,s.lat]},properties:{id:s.id}}))});}
+    let favMk=[],hlsObj=null;
+    const HEART='<svg viewBox="0 0 64 64" width="30" height="30"><path d="M32 56C8 38 4 22 12 13C19 6 28 9 32 17C36 9 45 6 52 13C60 22 56 38 32 56Z" fill="#ff2d3d" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/></svg>';
+    function paintFavMap(){
+      const src=map.getSource("favs");if(src)src.setData({type:"FeatureCollection",features:favs.map(s=>({type:"Feature",geometry:{type:"Point",coordinates:[s.lon,s.lat]},properties:{id:s.id}}))});
+      favMk.forEach(m=>m.remove());
+      favMk=favs.map(s=>{const e=document.createElement("div");e.className="fav-m";e.innerHTML=HEART;e.onclick=ev=>{ev.stopPropagation();selectStation(s);};
+        return new maplibregl.Marker({element:e,anchor:"bottom",offset:[0,-4]}).setLngLat([s.lon,s.lat]).addTo(map);});
+    }
 
     /* ===== Centraliza na região de onde veio o acesso (geolocalização por IP) ===== */
     let moved=false; map.on("dragstart",()=>moved=true); map.on("zoomstart",e=>{if(e.originalEvent)moved=true;});
@@ -414,9 +421,8 @@ map.on("load",async()=>{
     function markBad(id){bad[id]=Date.now();try{localStorage.setItem("radiomaps:bad",JSON.stringify(bad));}catch{}}
     audio.addEventListener("playing",()=>{started=true;clearTimeout(watch);});
     function okStream(s){
-      if(s.lastcheckok!==undefined&&Number(s.lastcheckok)!==1)return false;
-      const t=Date.parse(s.lastcheckoktime_iso8601||"");if(t&&Date.now()-t>7*864e5)return false; // sem sucesso há mais de 7 dias
-      if(Number(s.hls)===1&&!document.createElement("audio").canPlayType("application/vnd.apple.mpegurl"))return false; // HLS não toca no Chrome/Android
+      const t=Date.parse(s.lastcheckoktime_iso8601||"");if(t&&Date.now()-t>30*864e5)return false; // sem sucesso há mais de 30 dias
+      if(Number(s.hls)===1&&!(window.Hls&&Hls.isSupported())&&!document.createElement("audio").canPlayType("application/vnd.apple.mpegurl"))return false;
       return true;
     }
     function pushStations(){
