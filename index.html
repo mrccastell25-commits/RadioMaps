@@ -151,6 +151,8 @@ body.list.searching #panel{flex:0 1 auto;max-height:none}
 #qb{font-size:16px;padding:13px 18px}
 #nw{font-size:15px;padding:11px 16px}
 }
+#enter .mb{display:none}
+@media(max-width:700px){#enter .dk{display:none}#enter .mb{display:inline}}
 </style>
 </head>
 <body>
@@ -183,7 +185,7 @@ body.list.searching #panel{flex:0 1 auto;max-height:none}
  </div>
 </div>
 <div id="off" hidden><div>📻 RadioMaps desligado</div><button id="on">Ligar</button></div>
-<div id="splash"><video id="sv" muted playsinline preload="auto"></video><div class="sc"><b>RADIOMAPS</b><i>SINTONIZE O PLANETA</i><button id="enter">INICIAR</button></div></div>
+<div id="splash"><video id="sv" muted playsinline preload="auto"></video><div class="sc"><b>RADIOMAPS</b><i>SINTONIZE O PLANETA</i><button id="enter"><span class="dk">INICIAR</span><span class="mb">ENTRAR</span></button></div></div>
 <audio id="bgm" src="abertura.mp3" preload="auto"></audio>
 <div id="loading"><div class="sp" id="ld-sp"></div><b id="ld-t">Carregando estações…</b><small id="ld-s"></small><button id="ld-b" hidden>Tentar novamente</button></div>
 <div id="rot">📱 Gire o aparelho para a posição vertical</div>
@@ -704,7 +706,7 @@ map.on("load",async()=>{
       vv.addEventListener("resize",upd);vv.addEventListener("scroll",upd);upd();}
     const SV='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">';
     const ICON_FS=SV+'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',ICON_EXIT=SV+'<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',ICON_PWR=SV+'<path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>';
-    if(innerWidth<=700){$("home").textContent="Global";$("enter").textContent="ENTRAR";}
+    if(innerWidth<=700){$("home").textContent="Global";}
     $("pwr").innerHTML=ICON_PWR;$("pwr").setAttribute("aria-label","Sair");
     if($("fs")){$("fs").innerHTML=ICON_FS;$("fs").setAttribute("aria-label","Tela cheia");}
     setList(false);
