@@ -102,7 +102,7 @@ body.intro #startBtn{left:50%;transform:translateX(-50%);top:auto;bottom:9%;padd
 @keyframes spn{to{transform:rotate(360deg)}}
 #loading b{letter-spacing:.2em;text-transform:uppercase;font-size:14px}#loading small{color:#7dd3fc;letter-spacing:.08em;max-width:320px}
 #loading button{padding:12px 22px;border-radius:10px;border:0;background:linear-gradient(90deg,#06b6d4,#7c3aed);color:#fff;font-weight:700;cursor:pointer}
-.fav-m{cursor:pointer;line-height:0;filter:drop-shadow(0 1px 3px #000a);color:#ff2d3d}
+.fav-m{cursor:pointer;font-size:26px;line-height:1;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
 </style>
 </head>
 <body>
@@ -216,13 +216,13 @@ map.on("load",async()=>{
     }
     async function loadStations(){
       $("ld-s").textContent="Procurando no cache do navegador…";
-      const cached=await kvGet("stations3");
+      const cached=await kvGet("stations4");
       if(!(cached&&cached.list&&cached.list.length))$("ld-s").textContent="Baixando o catálogo de rádios (só na primeira vez; depois fica no cache).";
       if(cached&&cached.list&&cached.list.length){applyList(cached.list," (cache)");hideLoading();if(Date.now()-cached.ts<6*36e5)return;}
       try{
         let res;try{if(!RADIOMAPS_API)throw 0;res=await fetchFromRadioMaps();}catch{res=await fetchFromRadioBrowser();}
         const list=[...CUSTOM_STATIONS,...res.list].filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lon)&&s.url).map(s=>({id:s.id||s.url,name:s.name||"Rádio sem nome",city:s.city||"",state:canonState(s.cc,s.state||""),country:s.country||"",cc:s.cc||"",lat:s.lat,lon:s.lon,approx:!!s.approx,logo:s.logo||"",url:s.url}));
-        applyList(list);hideLoading();kvSet("stations3",{ts:Date.now(),list});
+        applyList(list);hideLoading();kvSet("stations4",{ts:Date.now(),list});
       }catch(e){console.error(e);if(!stations.length)loadFail("Não foi possível carregar o catálogo de rádios.");}
     }
 
@@ -387,11 +387,11 @@ map.on("load",async()=>{
     $("on").onclick=()=>{$("off").hidden=true;fsOff=false;lastAct=0;enterFS();$("start").hidden=false;startUI();};
 
     let favMk=[],hlsObj=null;
-    const HEART='<svg viewBox="0 0 64 64" width="30" height="30"><path d="M32 56C8 38 4 22 12 13C19 6 28 9 32 17C36 9 45 6 52 13C60 22 56 38 32 56Z" fill="#ff2d3d" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/></svg>';
+    const HEART="\u2764\uFE0F";
     function paintFavMap(){
       const src=map.getSource("favs");if(src)src.setData({type:"FeatureCollection",features:favs.map(s=>({type:"Feature",geometry:{type:"Point",coordinates:[s.lon,s.lat]},properties:{id:s.id}}))});
       favMk.forEach(m=>m.remove());
-      favMk=favs.map(s=>{const e=document.createElement("div");e.className="fav-m";e.innerHTML=HEART;e.onclick=ev=>{ev.stopPropagation();selectStation(s);};
+      favMk=favs.map(s=>{const e=document.createElement("div");e.className="fav-m";e.textContent=HEART;e.onclick=ev=>{ev.stopPropagation();selectStation(s);};
         return new maplibregl.Marker({element:e,anchor:"bottom",offset:[0,-4]}).setLngLat([s.lon,s.lat]).addTo(map);});
     }
 
@@ -482,13 +482,18 @@ map.on("load",async()=>{
     }
     askLocation();
 
-    /* ===== Rádios sem coordenadas (Brasil): ponto genérico em Porto Alegre ===== */
-    const PA={lat:-30.0346,lon:-51.2177};
-    function approxPos(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))>>>0;const a=(h%360)*Math.PI/180,r=.02+((h>>>9)%100)/100*.1;return{lat:PA.lat+r*Math.sin(a),lon:PA.lon+r*Math.cos(a)};} // espalha ~2–13 km para não empilharem
+    /* ===== Rádios sem coordenadas (Brasil): capital do estado dela (Porto Alegre se não houver estado) ===== */
+    const CAP=[[-9.975,-67.824],[-9.666,-35.735],[.035,-51.069],[-3.119,-60.022],[-12.971,-38.501],[-3.717,-38.543],[-15.794,-47.883],[-20.316,-40.313],[-16.687,-49.265],[-2.531,-44.307],[-15.601,-56.097],[-20.470,-54.620],[-19.917,-43.935],[-1.455,-48.502],[-7.115,-34.861],[-25.428,-49.273],[-8.047,-34.877],[-5.089,-42.802],[-22.907,-43.173],[-5.794,-35.211],[-30.035,-51.218],[-8.761,-63.900],[2.824,-60.675],[-27.595,-48.548],[-23.551,-46.633],[-10.947,-37.073],[-10.169,-48.332]]; // mesma ordem de UFN
+    function approxPos(id,state){
+      const i=UFN.indexOf(UFMAP.get(norm(state||""))),c=i>=0?CAP[i]:[-30.0346,-51.2177];
+      let h=0;for(const ch of String(id))h=(h*31+ch.charCodeAt(0))>>>0;
+      const a=(h%360)*Math.PI/180,r=.03+((h>>>9)%100)/100*.17; // espalha ~3–22 km ao redor
+      return{lat:c[0]+r*Math.sin(a),lon:c[1]+r*Math.cos(a)};
+    }
     function geoOf(s){
       const la=Number(s.geo_lat),lo=Number(s.geo_long);
       if(s.geo_lat!=null&&s.geo_long!=null&&Number.isFinite(la)&&Number.isFinite(lo)&&(la||lo))return{lat:la,lon:lo,approx:false};
-      if(s.countrycode==="BR"){const p=approxPos(s.stationuuid);return{lat:p.lat,lon:p.lon,approx:true};}
+      if(s.countrycode==="BR"){const p=approxPos(s.stationuuid,canonState("BR",s.state||""));return{lat:p.lat,lon:p.lon,approx:true};}
       return{lat:NaN,lon:NaN,approx:false};
     }
 </script>
