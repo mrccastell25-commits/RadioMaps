@@ -197,8 +197,6 @@ body.list.searching #panel{flex:0 1 auto;max-height:none}
 const MAPTILER_KEY="rLgPaOQamQB8vhc1pfC1";
 const HOME={center:[-51.18,-29.9],zoom:1.8};
 const RADIOMAPS_API="";
-const DIAL_URL="dialtuner_br.json"; // gerado por sync_dialtuner.mjs (opcional)
-const CACHE_VER="5"; // aumente ao enviar um dialtuner_br.json novo, para forçar a atualização
 const CUSTOM_STATIONS=[]; // rádios fixas, sem filtros: {id,name,city,state,country,cc:"BR",lat,lon,logo,url} // backend próprio: GET /stations → [{id,name,city,state,country,lat,lon,logo,url}]
 const $=id=>document.getElementById(id), audio=$("audio");
 let stations=[], selected=null, interacting=false, lastSel=0, lastAct=0, lastSpin=0, skipRef=false;
@@ -273,15 +271,14 @@ map.on("load",async()=>{
     }
     async function loadStations(){
       $("ld-s").textContent="Procurando no cache do navegador…";
-      const cached=await kvGet("stations"+CACHE_VER);
+      const cached=await kvGet("stations4");
       if(!(cached&&cached.list&&cached.list.length))$("ld-s").textContent="Baixando o catálogo de rádios (só na primeira vez; depois fica no cache).";
       if(cached&&cached.list&&cached.list.length){applyList(cached.list," (cache)");hideLoading();if(Date.now()-cached.ts<6*36e5)return;}
       try{
         let res;try{if(!RADIOMAPS_API)throw 0;res=await fetchFromRadioMaps();}catch{res=await fetchFromRadioBrowser();}
-        const dt=await loadDial();if(dt.length)res.list=mergeDial(res.list,dt);
-        await geocodeMissing(res.list);
-        const list=[...CUSTOM_STATIONS,...res.list].filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lon)&&s.url).map(s=>({id:s.id||s.url,name:s.name||"Rádio sem nome",city:s.city||"",state:canonState(s.cc,s.state||""),country:s.country||"",cc:s.cc||(/bras/i.test(s.country||"")?"BR":""),lat:s.lat,lon:s.lon,approx:!!s.approx,genre:s.genre||"",frequency:s.frequency||"",dt:s.dt||"",logo:s.logo||"",url:s.url}));
-        applyList(list);hideLoading();kvSet("stations"+CACHE_VER,{ts:Date.now(),list});
+        if(res.source==="RadioMaps")await geocodeMissing(res.list);
+        const list=[...CUSTOM_STATIONS,...res.list].filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lon)&&s.url).map(s=>({id:s.id||s.url,name:s.name||"Rádio sem nome",city:s.city||"",state:canonState(s.cc,s.state||""),country:s.country||"",cc:s.cc||(/bras/i.test(s.country||"")?"BR":""),lat:s.lat,lon:s.lon,approx:!!s.approx,logo:s.logo||"",url:s.url}));
+        applyList(list);hideLoading();kvSet("stations4",{ts:Date.now(),list});
       }catch(e){console.error(e);if(!stations.length)loadFail("Não foi possível carregar o catálogo de rádios.");}
     }
 
@@ -301,7 +298,7 @@ map.on("load",async()=>{
       if(!view)return;const {place,here,rest}=view,pName=place.city||place.state||(place.cc?cn(place.cc):place.country)||"Perto daqui";
       $("pt").textContent=pName;$("ps").textContent=[place.state&&place.city?place.state:"",place.country].filter(Boolean).join(" · ")||"—";
       setImg($("av"),{name:pName});clock(place.lon);
-      const v=$("v-explore");v.replaceChildren();const sub=s=>[s.city,s.state,s.country].filter(Boolean).join(" · ")+(s.frequency?" · "+s.frequency:"")+(s.approx?" · local aproximado":"");
+      const v=$("v-explore");v.replaceChildren();const sub=s=>[s.city,s.state,s.country].filter(Boolean).join(" · ")+(s.approx?" · local aproximado":"");
       if(selected){v.append(el("h2","","Tocando agora"),row(selected,sub(selected),navCtx));}
       const other=x=>!selected||x[1].id!==selected.id;
       v.append(el("h2","","Estações "+inP(pName)));here.filter(other).forEach(x=>v.append(row(x[1],sub(x[1]))));
@@ -743,35 +740,6 @@ map.on("load",async()=>{
 
     /* ===== Fechar a lista de qualquer aba (inclusive na Busca, onde o player fica escondido) ===== */
     $("navClose").onclick=()=>{setList(false);document.body.classList.remove("searching");};
-
-    /* ===== DialTuner: atualiza posição, cidade e logo das rádios que já temos; acrescenta as que faltam ===== */
-    async function loadDial(){try{const r=await fetch(DIAL_URL,{cache:"no-cache"});if(!r.ok)return[];const j=await r.json();return Array.isArray(j)?j:(j.stations||[]);}catch{return[];}}
-    const nameKey=(t,noNum)=>{let k=norm(String(t||"")).replace(/\b(radio|web|webradio|fm|am|online|oficial|ao vivo)\b/g," ");if(noNum)k=k.replace(/[0-9]+/g," ");return k.replace(/[^a-z0-9]+/g," ").trim();};
-    function mergeDial(rb,dt){
-      const byName=new Map(),byUrl=new Map();
-      rb.forEach(x=>{const k=nameKey(x.name,true);if(!byName.has(k))byName.set(k,[]);byName.get(k).push(x);byUrl.set(urlKey(x),x);});
-      const used=new Set(),out=[...rb];let upd=0,add=0;
-      for(const d of dt){
-        const la=d.lat==null?NaN:Number(d.lat),lo=d.lon==null?NaN:Number(d.lon),dl={lat:la,lon:lo},exact=Number.isFinite(la)&&Number.isFinite(lo)&&(la||lo);
-        let m=d.url?byUrl.get(urlKey({url:d.url})):null;if(m&&used.has(m))m=null;
-        if(!m){
-          const c=(byName.get(nameKey(d.name,true))||[]).filter(x=>!used.has(x));
-          if(exact)m=c.filter(x=>!x.approx&&Number.isFinite(x.lat)).map(x=>[km(x,dl),x]).filter(x=>x[0]<40).sort((a,b)=>a[0]-b[0]).map(x=>x[1])[0]; // mesmo nome e até 40 km
-          if(!m){const ap=c.filter(x=>x.approx&&(!x.state||!d.state||canonState("BR",x.state)===canonState("BR",d.state)));if(ap.length===1)m=ap[0];}
-        }
-        const st=canonState("BR",d.state||"");
-        if(m){
-          used.add(m);upd++;
-          if(exact){m.lat=la;m.lon=lo;m.approx=false;}else if(d.city&&m.approx){m.lat=m.lon=NaN;} // sem coordenadas: será localizada pela cidade
-          m.city=d.city||m.city;m.state=st||m.state;m.logo=d.logo||m.logo;m.genre=d.genre||m.genre;m.frequency=d.frequency||m.frequency;m.dt=d.id;
-          if(!m.cc)m.cc="BR";
-        }else if(d.url){
-          add++;out.push({id:"dt:"+d.id,name:d.name,city:d.city||"",state:st,country:d.country||"Brasil",cc:d.cc||"BR",lat:exact?la:NaN,lon:exact?lo:NaN,approx:false,logo:d.logo||"",url:d.url,genre:d.genre||"",frequency:d.frequency||"",dt:d.id});
-        }
-      }
-      console.info("[RadioMaps] DialTuner:",dt.length,"lidas ·",upd,"atualizadas ·",add,"novas");
-      return out;
-    }
 </script>
 </body>
 </html>
