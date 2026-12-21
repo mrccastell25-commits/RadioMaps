@@ -250,17 +250,10 @@ map.on("load",async()=>{
       return { list: await r.json(), source: "RadioMaps" };
     }
     async function fetchFromRadioBrowser() {
-      const base = "https://de1.api.radio-browser.info/json/stations/search?hidebroken=true&has_geo_info=true&order=clickcount&reverse=true";
-      const baseAll = base.replace("&has_geo_info=true","");
-      const queries = [
-        `${base}&limit=3000`,                                   // top mundial
-        `${baseAll}&countrycode=BR&limit=8000`,                    // Brasil
-        `${baseAll}&countrycode=BR&state=Rio%20Grande%20do%20Sul&limit=3000` // RS
-      ];
-      const parts = await Promise.all(queries.map(async (u) => {
-        try { const r = await fetch(u, { headers: { Accept: "application/json" } }); return r.ok ? r.json() : []; }
-        catch { return []; }
-      }));
+      const SRV=["de1","de2","fi1"],path="/json/stations/search?hidebroken=true&order=clickcount&reverse=true";
+      const q=async extra=>{for(const h of SRV){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
+        const r=await fetch(`https://${h}.api.radio-browser.info${path}${extra}`,{headers:{Accept:"application/json"},signal:c.signal});clearTimeout(t);if(r.ok)return await r.json();}catch{}}return[];};
+      const parts=await Promise.all([q("&has_geo_info=true&limit=3000"),q("&countrycode=BR&limit=12000")]); // mundo (com coordenadas) + Brasil
       if (!parts.some(p => p.length)) throw new Error("Radio Browser indisponível");
       const byId = new Map();
       for (const s of parts.flat()) byId.set(s.stationuuid, s);
@@ -273,17 +266,21 @@ map.on("load",async()=>{
       {const seen=new Set();stations=list.filter(x=>{const k=urlKey(x);if(seen.has(k))return false;seen.add(k);return true;});}applyGeo();pushStations();startUI();
       if(!view)$("v-explore").innerHTML='<div class="msg">'+stations.length+' estações'+(note||"")+'. Gire o globo e aproxime para ver as rádios da região.</div>';
     }
+    async function fetchBase(){let res;try{if(!RADIOMAPS_API)throw 0;res=await fetchFromRadioMaps();}catch{res=await fetchFromRadioBrowser();}return res;}
     async function loadStations(){
-      $("ld-s").textContent="Procurando no cache do navegador…";
-      const tag=await dialTag();const cached=await kvGet("stations"+CACHE_VER);
-      if(!(cached&&cached.list&&cached.list.length))$("ld-s").textContent="Baixando o catálogo de rádios (só na primeira vez; depois fica no cache).";
-      if(cached&&cached.list&&cached.list.length){applyList(cached.list," (cache)");hideLoading();if(Date.now()-cached.ts<6*36e5&&(cached.tag||"")===tag)return;}
-      try{
-        let res;try{if(!RADIOMAPS_API)throw 0;res=await fetchFromRadioMaps();}catch{res=await fetchFromRadioBrowser();}
-        const dt=await loadDial();if(dt.length)res.list=mergeDial(res.list,dt);
-        await geocodeMissing(res.list);
+      $("ld-s").textContent="Lendo o catálogo guardado no navegador…";
+      const cached=await kvGet("stations"+CACHE_VER),hasCache=!!(cached&&cached.list&&cached.list.length);
+      if(hasCache){applyList(cached.list," (guardado)");hideLoading();} // abre na hora com o que já está guardado
+      else $("ld-s").textContent="Primeira vez: baixando o catálogo de rádios. Isso só acontece uma vez; depois ele fica guardado.";
+      const tag=await dialTag();
+      if(hasCache&&Date.now()-cached.ts<12*36e5&&(cached.tag||"")===tag)return; // guardado há menos de 12 h: nada a fazer
+      try{ // atualização (em segundo plano quando já havia catálogo guardado)
+        const [dt,res]=await Promise.all([loadDial(),fetchBase()]);
+        if(dt.length)res.list=mergeDial(res.list,dt);
+        res.list.forEach(s=>{if(!Number.isFinite(Number(s.lat))&&/^br/i.test(s.cc||"")){const p=approxPos(s.id||s.name,canonState("BR",s.state||""));s.lat=p.lat;s.lon=p.lon;s.approx=true;}}); // posição provisória
         const list=[...CUSTOM_STATIONS,...res.list].filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lon)&&s.url).map(s=>({id:s.id||s.url,name:s.name||"Rádio sem nome",city:s.city||"",state:canonState(s.cc,s.state||""),country:s.country||"",cc:s.cc||(/bras/i.test(s.country||"")?"BR":""),lat:s.lat,lon:s.lon,approx:!!s.approx,genre:s.genre||"",frequency:s.frequency||"",dt:s.dt||"",logo:s.logo||"",url:s.url}));
-        applyList(list);hideLoading();kvSet("stations"+CACHE_VER,{ts:Date.now(),tag,list});
+        applyList(list);hideLoading();kvSet("stations"+CACHE_VER,{ts:Date.now(),tag,list:stations});
+        geocodeMissing(stations).then(()=>{pushStations();kvSet("stations"+CACHE_VER,{ts:Date.now(),tag,list:stations});}); // cidades → coordenadas, sem travar a tela
       }catch(e){console.error(e);if(!stations.length)loadFail("Não foi possível carregar o catálogo de rádios.");}
     }
 
@@ -590,7 +587,9 @@ map.on("load",async()=>{
     const hideLoading=()=>{$("loading").hidden=true;if(intro)map.jumpTo(introView(map.getCenter()));};
     function loadFail(msg){$("splash").hidden=true;$("ld-sp").hidden=true;$("ld-t").textContent=msg;$("ld-s").textContent="Verifique a conexão e tente de novo.";$("ld-b").hidden=false;}
     $("ld-b").onclick=()=>location.reload();
-    setTimeout(()=>{if(!$("loading").hidden&&!stations.length)loadFail("Está demorando mais que o normal.");},45000);
+    setTimeout(()=>{if(!$("loading").hidden&&!stations.length)$("ld-s").textContent="Primeira vez: o catálogo está sendo baixado. Nas próximas aberturas ele já estará guardado e abre na hora.";},8000);
+    setTimeout(()=>{if(!$("loading").hidden&&!stations.length)loadFail("A conexão está muito lenta.");},120000);
+    try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist();}catch{} // pede ao navegador para não apagar o catálogo guardado
 
     /* ===== Localização: margens do mapa e pedido de permissão ao abrir ===== */
     const viewPad=(top=0)=>innerWidth>700?{top,bottom:0,left:document.body.classList.contains("list")?420:0,right:0}:{top,bottom:$("side").offsetHeight+16,left:0,right:0};
@@ -623,7 +622,7 @@ map.on("load",async()=>{
     let fgeo={};try{fgeo=JSON.parse(localStorage.getItem("radiomaps:fgeo")||"{}");}catch{}
     async function geocodeMissing(list){
       const key=s=>s.city+"|"+(s.state||"");
-      const miss=list.filter(s=>s.city&&!Number.isFinite(Number(s.lat)));
+      const miss=list.filter(s=>s.city&&(!Number.isFinite(Number(s.lat))||s.approx));
       const q=[...new Set(miss.map(key))].filter(k=>!fgeo[k]).slice(0,1500),total=q.length;let n=0;
       const save=()=>{try{localStorage.setItem("radiomaps:fgeo",JSON.stringify(fgeo));}catch{}};
       const worker=async()=>{while(q.length){const k=q.pop(),[c,st2]=k.split("|");
