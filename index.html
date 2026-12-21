@@ -154,6 +154,8 @@ body.list.searching #panel{flex:0 1 auto;max-height:none}
 #enter .mb{display:none}
 @media(max-width:700px){#enter .dk{display:none}#enter .mb{display:inline}}
 #navClose{color:#ff9b9b}
+#pcoord{font-size:12px;color:#7dd3fc;margin-top:3px;cursor:pointer;font-variant-numeric:tabular-nums}
+@media(max-width:700px){#pcoord{display:none}}
 </style>
 </head>
 <body>
@@ -181,7 +183,7 @@ body.list.searching #panel{flex:0 1 auto;max-height:none}
   <nav><button data-t="explore" class="on"><span>◯</span>Explorar</button><button data-t="fav"><span>♡</span>Favoritos</button><button data-t="search"><span>⌕</span>Buscar</button><button id="navClose" aria-label="Fechar a lista"><span>✕</span>Fechar</button></nav>
  </div>
  <div id="player">
-  <div class="pl"><div class="lg" id="lg">♪</div><div style="min-width:0;flex:1"><div id="pn">Escolha uma estação</div><div id="pl2">Clique num ponto do mapa</div></div><button id="fav" aria-label="Favoritar" style="background:none;border:0;color:var(--tx);font-size:22px;cursor:pointer">♡</button></div>
+  <div class="pl"><div class="lg" id="lg">♪</div><div style="min-width:0;flex:1"><div id="pn">Escolha uma estação</div><div id="pl2">Clique num ponto do mapa</div><div id="pcoord" title="Clique para copiar"></div></div><button id="fav" aria-label="Favoritar" style="background:none;border:0;color:var(--tx);font-size:22px;cursor:pointer">♡</button></div>
   <div class="ctl"><button id="prev" aria-label="Anterior">⏮</button><button id="pp" aria-label="Tocar/Pausar">▶</button><button id="next" aria-label="Próxima">⏭</button><button id="lst" aria-label="Mostrar ou esconder a lista de estações">☰ Lista</button><button id="rnd" aria-label="Sortear uma rádio">🎲 Sortear</button><input id="vol" type="range" min="0" max="1" step="0.01" value="0.2" aria-label="Volume"></div>
  </div>
 </div>
@@ -344,7 +346,7 @@ map.on("load",async()=>{
       exitIntro();markHintSeen();if(innerWidth<=700)setList(false);
       selected=s; stopSpin();
       map.getSource("sel").setData({type:"Point",coordinates:[s.lon,s.lat]});
-      $("pn").textContent=s.name; $("pl2").textContent=[s.city,s.state,s.country].filter(Boolean).join(", ")||"—";
+      $("pn").textContent=s.name; $("pl2").textContent=[s.city,s.state,s.country].filter(Boolean).join(", ")||"—"; $("pcoord").textContent=coordTxt(s);
       setImg($("lg"),s); paintFav(); skipRef=true; if(order.some(x=>x.id===s.id)||(filterActive&&filtList.some(x=>x.id===s.id)))render(); else{filterActive=false;refresh({lat:s.lat,lng:s.lon});} $("views").scrollTop=0;
       if(deferFly!=="tune")camBefore={center:map.getCenter(),zoom:map.getZoom(),pitch:map.getPitch(),bearing:map.getBearing(),padding:map.getPadding()};
       selAt=Date.now();flySel(s,deferFly==="tune");
@@ -495,7 +497,7 @@ map.on("load",async()=>{
     if($("fs"))$("fs").onclick=()=>{if(inFS()){fsOff=true;exitFS();}else{fsOff=false;enterFS();}};
     $("pwr").onclick=()=>{
       audio.pause();audio.removeAttribute("src");audio.load();
-      selected=null;$("pn").textContent="Escolha uma estação";$("pl2").textContent="Clique num ponto do mapa";
+      selected=null;$("pcoord").textContent="";$("pn").textContent="Escolha uma estação";$("pl2").textContent="Clique num ponto do mapa";
       map.getSource("sel").setData({type:"FeatureCollection",features:[]});
       stopSpin();setList(false);fsOff=true;exitFS();$("off").hidden=false;
       try{window.close();}catch{}
@@ -553,7 +555,7 @@ map.on("load",async()=>{
       clearTimeout(watch);audio.pause();markBad(s.id);markBad(urlKey(s));updRst();
       $("pl2").textContent="Estação fora do ar";$("pl2").classList.add("blink");setTimeout(()=>$("pl2").classList.remove("blink"),4000);
       if(!tuning&&camBefore&&lastAct<=selAt&&Date.now()-selAt<10000)map.easeTo({...camBefore,duration:900}); // não deixa o mapa em um ponto sem rádio
-      selected=null;map.getSource("sel").setData({type:"FeatureCollection",features:[]});
+      selected=null;$("pcoord").textContent="";map.getSource("sel").setData({type:"FeatureCollection",features:[]});
       pushStations();pruneBad();
     }
 
@@ -775,6 +777,11 @@ map.on("load",async()=>{
 
     /* ===== Detecta sozinho um dialtuner_br.json novo (compara a versão do arquivo no servidor) ===== */
     async function dialTag(){try{const r=await fetch(DIAL_URL,{method:"HEAD",cache:"no-cache"});if(!r.ok)return"";return r.headers.get("etag")||r.headers.get("last-modified")||r.headers.get("content-length")||"";}catch{return"";}}
+
+    /* ===== Coordenadas da rádio tocando (visível no desktop; clique copia) ===== */
+    const coordTxt=s=>Number.isFinite(s.lat)&&Number.isFinite(s.lon)?"📍 "+s.lat.toFixed(5)+", "+s.lon.toFixed(5)+(s.approx?" (aproximada)":""):"";
+    $("pcoord").onclick=async()=>{if(!selected)return;const t=selected.lat.toFixed(5)+", "+selected.lon.toFixed(5),old=$("pcoord").textContent;
+      try{await navigator.clipboard.writeText(t);$("pcoord").textContent="✔ Coordenadas copiadas";setTimeout(()=>{if(selected)$("pcoord").textContent=coordTxt(selected);},1500);}catch{}};
 </script>
 </body>
 </html>
