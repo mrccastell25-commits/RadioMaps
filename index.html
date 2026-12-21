@@ -198,7 +198,7 @@ const MAPTILER_KEY="rLgPaOQamQB8vhc1pfC1";
 const HOME={center:[-51.18,-29.9],zoom:1.8};
 const RADIOMAPS_API="";
 const DIAL_URL="dialtuner_br.json"; // gerado por sync_dialtuner.mjs (opcional)
-const CACHE_VER="5"; // aumente ao enviar um dialtuner_br.json novo, para forçar a atualização
+const CACHE_VER="5"; // só precisa mudar se você alterar a estrutura dos dados; o dialtuner_br.json novo é detectado sozinho
 const CUSTOM_STATIONS=[]; // rádios fixas, sem filtros: {id,name,city,state,country,cc:"BR",lat,lon,logo,url} // backend próprio: GET /stations → [{id,name,city,state,country,lat,lon,logo,url}]
 const $=id=>document.getElementById(id), audio=$("audio");
 let stations=[], selected=null, interacting=false, lastSel=0, lastAct=0, lastSpin=0, skipRef=false;
@@ -273,15 +273,15 @@ map.on("load",async()=>{
     }
     async function loadStations(){
       $("ld-s").textContent="Procurando no cache do navegador…";
-      const cached=await kvGet("stations"+CACHE_VER);
+      const tag=await dialTag();const cached=await kvGet("stations"+CACHE_VER);
       if(!(cached&&cached.list&&cached.list.length))$("ld-s").textContent="Baixando o catálogo de rádios (só na primeira vez; depois fica no cache).";
-      if(cached&&cached.list&&cached.list.length){applyList(cached.list," (cache)");hideLoading();if(Date.now()-cached.ts<6*36e5)return;}
+      if(cached&&cached.list&&cached.list.length){applyList(cached.list," (cache)");hideLoading();if(Date.now()-cached.ts<6*36e5&&(cached.tag||"")===tag)return;}
       try{
         let res;try{if(!RADIOMAPS_API)throw 0;res=await fetchFromRadioMaps();}catch{res=await fetchFromRadioBrowser();}
         const dt=await loadDial();if(dt.length)res.list=mergeDial(res.list,dt);
         await geocodeMissing(res.list);
         const list=[...CUSTOM_STATIONS,...res.list].filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lon)&&s.url).map(s=>({id:s.id||s.url,name:s.name||"Rádio sem nome",city:s.city||"",state:canonState(s.cc,s.state||""),country:s.country||"",cc:s.cc||(/bras/i.test(s.country||"")?"BR":""),lat:s.lat,lon:s.lon,approx:!!s.approx,genre:s.genre||"",frequency:s.frequency||"",dt:s.dt||"",logo:s.logo||"",url:s.url}));
-        applyList(list);hideLoading();kvSet("stations"+CACHE_VER,{ts:Date.now(),list});
+        applyList(list);hideLoading();kvSet("stations"+CACHE_VER,{ts:Date.now(),tag,list});
       }catch(e){console.error(e);if(!stations.length)loadFail("Não foi possível carregar o catálogo de rádios.");}
     }
 
@@ -772,6 +772,9 @@ map.on("load",async()=>{
       console.info("[RadioMaps] DialTuner:",dt.length,"lidas ·",upd,"atualizadas ·",add,"novas");
       return out;
     }
+
+    /* ===== Detecta sozinho um dialtuner_br.json novo (compara a versão do arquivo no servidor) ===== */
+    async function dialTag(){try{const r=await fetch(DIAL_URL,{method:"HEAD",cache:"no-cache"});if(!r.ok)return"";return r.headers.get("etag")||r.headers.get("last-modified")||r.headers.get("content-length")||"";}catch{return"";}}
 </script>
 </body>
 </html>
