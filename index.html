@@ -156,6 +156,11 @@ body.list.searching #panel{flex:0 1 auto;max-height:none}
 #navClose{color:#ff9b9b}
 #pcoord{font-size:12px;color:#7dd3fc;margin-top:3px;cursor:pointer;font-variant-numeric:tabular-nums}
 @media(max-width:700px){#pcoord{display:none}}
+.verTxt{font-size:11px;color:#7dd3fc;opacity:.8;letter-spacing:.04em}
+.vsplash{position:absolute;bottom:calc(10px + env(safe-area-inset-bottom,0px));left:0;right:0;text-align:center}
+.vstart{text-align:center;margin-top:4px}
+.vfloat{position:fixed;right:10px;bottom:6px;z-index:4;pointer-events:none;text-shadow:0 1px 3px #000}
+@media(max-width:700px){.vfloat{display:none}}
 </style>
 </head>
 <body>
@@ -168,7 +173,7 @@ body.list.searching #panel{flex:0 1 auto;max-height:none}
  <div class="sb" id="b-state"></div>
  <div class="sb" id="b-city"></div>
  <div class="sa"><button id="back" aria-label="Voltar ao globo"><svg viewBox="0 0 64 64" fill="none" stroke="#67e8f9" stroke-width="3"><circle cx="32" cy="32" r="22"/><ellipse cx="32" cy="32" rx="10" ry="22"/><path d="M10 32h44M14 20h36M14 44h36"/></svg></button><button id="loc">◎ Minha Localização<small>Rádios próximas</small></button><button id="go" class="blue">⌕ Buscar Rádios</button></div>
- <div id="sm"></div>
+ <div id="sm"></div><div class="verTxt vstart"></div>
 </div>
 <button id="startBtn">⌂ INÍCIO</button>
 <div class="top"><button id="home">Visão global</button><button id="b2">2D</button><button id="b3">3D</button><button id="fs" class="mobonly">Tela cheia</button><button id="pwr" class="mobonly">⏻ Sair</button></div>
@@ -188,9 +193,10 @@ body.list.searching #panel{flex:0 1 auto;max-height:none}
  </div>
 </div>
 <div id="off" hidden><div>📻 RadioMaps desligado</div><button id="on">Ligar</button></div>
-<div id="splash"><video id="sv" muted playsinline preload="auto"></video><div class="sc"><b>RADIOMAPS</b><i>SINTONIZE O PLANETA</i><button id="enter"><span class="dk">INICIAR</span><span class="mb">ENTRAR</span></button></div></div>
+<div id="splash"><div class="verTxt vsplash"></div><video id="sv" muted playsinline preload="auto"></video><div class="sc"><b>RADIOMAPS</b><i>SINTONIZE O PLANETA</i><button id="enter"><span class="dk">INICIAR</span><span class="mb">ENTRAR</span></button></div></div>
 <audio id="bgm" src="abertura.mp3" preload="auto"></audio>
-<div id="loading"><div class="sp" id="ld-sp"></div><b id="ld-t">Carregando estações…</b><small id="ld-s"></small><button id="ld-b" hidden>Tentar novamente</button></div>
+<div class="verTxt vfloat"></div>
+<div id="loading"><div class="sp" id="ld-sp"></div><b id="ld-t">Carregando estações…</b><small id="ld-s"></small><button id="ld-b" hidden>Tentar novamente</button><div class="verTxt" style="margin-top:14px"></div></div>
 <div id="rot">📱 Gire o aparelho para a posição vertical</div>
 <audio id="audio" preload="none"></audio>
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
@@ -199,6 +205,8 @@ body.list.searching #panel{flex:0 1 auto;max-height:none}
 const MAPTILER_KEY="rLgPaOQamQB8vhc1pfC1";
 const HOME={center:[-51.18,-29.9],zoom:1.8};
 const RADIOMAPS_API="";
+const APP_VERSION="2026.12.21-a"; // muda a cada atualização do app
+let catMeta={t:0,n:0};
 const CATALOG_URL="estacoes.json"; // catálogo único gerado por construtor.html
 const DIAL_URL="dialtuner_br.json"; // gerado por sync_dialtuner.mjs (opcional)
 const CACHE_VER="5"; // só precisa mudar se você alterar a estrutura dos dados; o dialtuner_br.json novo é detectado sozinho
@@ -276,7 +284,7 @@ map.on("load",async()=>{
       const ck="cat"+CACHE_VER;
       $("ld-s").textContent="Lendo o catálogo guardado no navegador…";
       const cached=await kvGet(ck),has=!!(cached&&cached.list&&cached.list.length);
-      if(has){applyList(cached.list," (guardado)");hideLoading();} // abre na hora com o que já está guardado
+      if(has){catMeta=cached.meta||catMeta;setVer();applyList(cached.list," (guardado)");hideLoading();} // abre na hora com o que já está guardado
       else $("ld-s").textContent="Primeira vez: baixando o catálogo (um arquivo só). Depois ele fica guardado.";
       const tag=await catTag();
       if(has&&tag&&cached.tag===tag)return; // o arquivo no GitHub não mudou
@@ -285,10 +293,10 @@ map.on("load",async()=>{
         const j=await r.json();
         const list=(j.s||[]).map(fromCat).filter(x=>Number.isFinite(x.lat)&&Number.isFinite(x.lon)&&x.url&&(!x.hls||hlsOK()));
         if(!list.length)throw new Error("catálogo vazio");
-        applyList(list);hideLoading();kvSet(ck,{ts:Date.now(),tag,list:stations});
+        catMeta={t:j.t||0,n:j.n||list.length};setVer();applyList(list);hideLoading();kvSet(ck,{ts:Date.now(),tag,list:stations,meta:catMeta});
       }catch(e){
         console.warn("[RadioMaps] estacoes.json indisponível:",e);
-        if(!has)await loadLegacy(); // sem catálogo e sem arquivo: usa a consulta direta às APIs
+        if(!has){$("ld-s").textContent="O arquivo estacoes.json não foi encontrado na pasta do site. Usando a consulta direta às APIs (bem mais lenta).";await loadLegacy();} // reserva
       }
     }
     async function loadLegacy(){
@@ -611,7 +619,7 @@ map.on("load",async()=>{
     const hideLoading=()=>{$("loading").hidden=true;if(intro)map.jumpTo(introView(map.getCenter()));};
     function loadFail(msg){$("splash").hidden=true;$("ld-sp").hidden=true;$("ld-t").textContent=msg;$("ld-s").textContent="Verifique a conexão e tente de novo.";$("ld-b").hidden=false;}
     $("ld-b").onclick=()=>location.reload();
-    setTimeout(()=>{if(!$("loading").hidden&&!stations.length)$("ld-s").textContent="Primeira vez: o catálogo está sendo baixado. Nas próximas aberturas ele já estará guardado e abre na hora.";},8000);
+    setTimeout(()=>{if(!$("loading").hidden&&!stations.length)$("ld-s").textContent="Ainda baixando o catálogo. Isso só acontece na primeira vez neste aparelho.";},8000);
     setTimeout(()=>{if(!$("loading").hidden&&!stations.length)loadFail("A conexão está muito lenta.");},120000);
     try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist();}catch{} // pede ao navegador para não apagar o catálogo guardado
 
@@ -805,6 +813,14 @@ map.on("load",async()=>{
     const coordTxt=s=>Number.isFinite(s.lat)&&Number.isFinite(s.lon)?"📍 "+s.lat.toFixed(5)+", "+s.lon.toFixed(5)+(s.approx?" (aproximada)":""):"";
     $("pcoord").onclick=async()=>{if(!selected)return;const t=selected.lat.toFixed(5)+", "+selected.lon.toFixed(5),old=$("pcoord").textContent;
       try{await navigator.clipboard.writeText(t);$("pcoord").textContent="✔ Coordenadas copiadas";setTimeout(()=>{if(selected)$("pcoord").textContent=coordTxt(selected);},1500);}catch{}};
+
+    /* ===== Indicação de versão (app e catálogo) ===== */
+    function setVer(){
+      const d=catMeta.t?new Date(catMeta.t).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):"";
+      const cat=catMeta.n?` · catálogo: ${catMeta.n.toLocaleString("pt-BR")} rádios${d?" ("+d+")":""}`:" · catálogo: consulta direta";
+      document.querySelectorAll(".verTxt").forEach(e=>e.textContent="RadioMaps v"+APP_VERSION+cat);
+    }
+    setVer();
 </script>
 </body>
 </html>
