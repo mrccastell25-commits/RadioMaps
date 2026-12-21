@@ -153,7 +153,6 @@ body.list.searching #panel{flex:0 1 auto;max-height:none}
 }
 #enter .mb{display:none}
 @media(max-width:700px){#enter .dk{display:none}#enter .mb{display:inline}}
-#navClose{color:#ff9b9b}
 </style>
 </head>
 <body>
@@ -178,7 +177,7 @@ body.list.searching #panel{flex:0 1 auto;max-height:none}
    <div id="v-fav" hidden></div>
    <div id="v-search" hidden><div class="sbar"><input id="q" type="search" enterkeyhint="search" placeholder="Buscar rádio pelo nome…" autocomplete="off"><button id="qb">Buscar</button></div><div id="sug" hidden><button id="nw">News</button></div><button id="rst" class="lnk"></button><div id="sr"></div></div>
   </div>
-  <nav><button data-t="explore" class="on"><span>◯</span>Explorar</button><button data-t="fav"><span>♡</span>Favoritos</button><button data-t="search"><span>⌕</span>Buscar</button><button id="navClose" aria-label="Fechar a lista"><span>✕</span>Fechar</button></nav>
+  <nav><button data-t="explore" class="on"><span>◯</span>Explorar</button><button data-t="fav"><span>♡</span>Favoritos</button><button data-t="search"><span>⌕</span>Buscar</button></nav>
  </div>
  <div id="player">
   <div class="pl"><div class="lg" id="lg">♪</div><div style="min-width:0;flex:1"><div id="pn">Escolha uma estação</div><div id="pl2">Clique num ponto do mapa</div></div><button id="fav" aria-label="Favoritar" style="background:none;border:0;color:var(--tx);font-size:22px;cursor:pointer">♡</button></div>
@@ -235,7 +234,7 @@ map.on("load",async()=>{
     let best=null,bd=1e9;
     for(const f of fs){const pp=map.project(f.geometry.coordinates),d=Math.hypot(pp.x-e.point.x,pp.y-e.point.y)-(f.layer.id==="fav-h"?10:f.layer.id==="fav-c"?4:0);if(d<bd){bd=d;best=f;}}
     const s=best.layer.id.startsWith("fav")?favs.find(x=>x.id===best.properties.id):stations[best.properties.i];
-    if(s){navCtx=tabCtx();selectStation(s);}
+    if(s){navCtx="explore";selectStation(s);}
   });
   for(const l of["pt"]){map.on("mouseenter",l,()=>map.getCanvas().style.cursor="pointer");map.on("mouseleave",l,()=>map.getCanvas().style.cursor="");}
   await loadStations(); spinLoop();
@@ -378,11 +377,6 @@ map.on("load",async()=>{
       if(navCtx==="search"&&searchRes.length)return searchRes;
       if(navCtx==="fav"&&favs.length)return [...favs].filter(f=>!dead(f)).sort(byName);
       if(filterActive&&filtList.length)return filtList;
-      if(view){ // a mesma lista que aparece em Explorar: "Estações em [lugar]" (ou "Seleções da área", se a rádio veio dela)
-        const h=view.here.map(x=>x[1]),r=view.rest.map(x=>x[1]);
-        const inRest=selected&&r.some(x=>x.id===selected.id)&&!h.some(x=>x.id===selected.id);
-        const L=(inRest?r:h).filter(x=>!dead(x));if(L.length)return L;
-      }
       const cc=selected?selected.cc:(st.cc||"BR");return stations.filter(x=>x.cc===cc).sort(byName);
     };
     let tuning=false;
@@ -504,7 +498,7 @@ map.on("load",async()=>{
     function paintFavMap(){
       const src=map.getSource("favs");if(src)src.setData({type:"FeatureCollection",features:favs.filter(f=>!dead(f)).map(s=>({type:"Feature",geometry:{type:"Point",coordinates:[s.lon,s.lat]},properties:{id:s.id}}))});
       favMk.forEach(m=>m.remove());
-      favMk=favs.filter(f=>!dead(f)).map(s=>{const e=document.createElement("div");e.className="fav-m";e.textContent=HEART;e.onclick=ev=>{ev.stopPropagation();navCtx=tabCtx();selectStation(s);};
+      favMk=favs.filter(f=>!dead(f)).map(s=>{const e=document.createElement("div");e.className="fav-m";e.textContent=HEART;e.onclick=ev=>{ev.stopPropagation();navCtx="explore";selectStation(s);};
         return new maplibregl.Marker({element:e,anchor:"bottom",offset:[0,-4]}).setLngLat([s.lon,s.lat]).addTo(map);});
     }
 
@@ -735,11 +729,6 @@ map.on("load",async()=>{
       saveHint();hintT=setTimeout(hideHint,9000);
     }
     map.on("movestart",e=>{if(e.originalEvent)hideHint();});
-
-    const tabCtx=()=>!$("v-fav").hidden?"fav":(!$("v-search").hidden&&searchRes.length?"search":"explore");
-
-    /* ===== Fechar a lista de qualquer aba (inclusive na Busca, onde o player fica escondido) ===== */
-    $("navClose").onclick=()=>{setList(false);document.body.classList.remove("searching");};
 </script>
 </body>
 </html>
