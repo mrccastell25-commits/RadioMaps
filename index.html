@@ -176,6 +176,9 @@ body.simple-mode .maplibregl-ctrl{display:none!important}
 #esriAttr{display:none;position:fixed;left:46px;bottom:6px;z-index:4;font-size:10px;color:#d5e6f5;text-shadow:0 1px 3px #000;pointer-events:none}
 body.esri-mode #esriAttr{display:block}
 @media(max-width:700px){#esriAttr{display:none!important}}
+.jetwrap{width:48px;height:48px;pointer-events:none}
+.jetring{width:48px;height:48px;filter:drop-shadow(0 0 5px #fff);animation:jr 3s linear infinite}
+@keyframes jr{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -222,7 +225,7 @@ body.esri-mode #esriAttr{display:block}
 const MAPTILER_KEY="COLOQUE_SUA_NOVA_CHAVE_MAPTILER_AQUI"; // só é usada no modo Satélite 3D
 const HOME={center:[-51.18,-29.9],zoom:1.8};
 const RADIOMAPS_API="";
-const APP_VERSION="2026.12.22-d"; // muda a cada atualização do app
+const APP_VERSION="2026.12.23-a"; // muda a cada atualização do app
 let catMeta={t:0,n:0};
 const CATALOG_URL="estacoes.json"; // catálogo único gerado por construtor.html
 const DIAL_URL="dialtuner_br.json"; // gerado por sync_dialtuner.mjs (opcional)
@@ -255,6 +258,8 @@ function installMapLayers(){
   if(!map.getLayer("pt"))map.addLayer({id:"pt",type:"circle",source:"stations",paint:{"circle-radius":["interpolate",["linear"],["zoom"],1,2.2,3,2.6,5,3.2,10,4.5,16,6],"circle-color":"#c9ffdc","circle-opacity":1,"circle-stroke-color":"#00c853","circle-stroke-width":.8,"circle-stroke-opacity":.8}});
   if(!map.getSource("favs"))map.addSource("favs",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
   if(!map.getLayer("fav-c"))map.addLayer({id:"fav-c",type:"circle",source:"favs",paint:{"circle-radius":["interpolate",["linear"],["zoom"],1,4.5,8,6],"circle-color":"#ff2d3d","circle-stroke-color":"#fff","circle-stroke-width":1.5}});
+  if(!map.getSource("trail"))map.addSource("trail",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
+  if(!map.getLayer("trail"))map.addLayer({id:"trail",type:"line",source:"trail",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#ffffff","line-opacity":["get","a"],"line-width":["get","w"],"line-blur":1}});
   if(!map.getLayer("ring"))map.addLayer({id:"ring",type:"circle",source:"sel",paint:{"circle-radius":20,"circle-color":"rgba(0,0,0,0)","circle-stroke-color":"#ff2d3d","circle-stroke-width":3}});
   if(!map.getLayer("dot"))map.addLayer({id:"dot",type:"circle",source:"sel",paint:{"circle-radius":3.5,"circle-color":"#ff2d3d","circle-stroke-color":"#fff","circle-stroke-width":1.5}});
   if(!mapHandlersReady){
@@ -446,25 +451,27 @@ map.on("load",installMapLayers); // o catálogo de rádios NÃO depende mais do 
       else if(!selected){clearInterval(id);res("fail");}
       else if(Date.now()-t0>ms){clearInterval(id);res("timeout");}
     },150);});
-    async function tuneFirst(next){ // sintoniza sem mover o mapa; só voa quando a rádio realmente toca
+    async function tuneFirst(next,useJet){ // sintoniza sem mover o mapa; só voa quando a rádio realmente toca
       if(tuning)return;tuning=true;
       try{
         for(let n=0;n<8;n++){
           const r=next();if(!r)break;
+          if(useJet){const from=jet&&jet.transit?{lon:jet.head.lon,lat:jet.head.lat}:(selected&&Number.isFinite(selected.lat)?{lon:selected.lon,lat:selected.lat}:viewCenter());
+            const dur=hopDur(from,r,true);jetStart(from,r,dur);_hopDur=dur;} // a esteira parte da rádio anterior (ou da vista atual)
           selectStation(r,"tune");
           const res=await waitStart(r,9000);
           if(res==="ok")return;
           if(res==="abort")return;
         }
         $("pl2").textContent="Não encontrei uma rádio no ar agora. Tente de novo.";
-      }finally{tuning=false;}
+      }finally{jetEnd();tuning=false;}
     }
     const step=d=>{if(!selected||tuning)return;const L=poolFor();if(!L.length)return;let i=L.findIndex(x=>x.id===selected.id);
       tuneFirst(()=>{for(let k=0;k<L.length;k++){i=((i<0?(d>0?-1:L.length):i)+d+L.length)%L.length;if(!dead(L[i]))return L[i];}return null;});};
     $("rnd").onclick=()=>{
       if(tuning)return;
       const L=stations;if(!L.length)return;
-      tuneFirst(()=>{for(let k=0;k<20;k++){const r=L[Math.floor(Math.random()*L.length)];if(!dead(r)&&(!selected||r.id!==selected.id))return r;}return null;});
+      tuneFirst(()=>{for(let k=0;k<20;k++){const r=L[Math.floor(Math.random()*L.length)];if(!dead(r)&&(!selected||r.id!==selected.id))return r;}return null;},true);
     };
     $("next").onclick=()=>step(1); $("prev").onclick=()=>step(-1);
 
@@ -519,11 +526,11 @@ map.on("load",installMapLayers); // o catálogo de rádios NÃO depende mais do 
       moved=true;exitIntro();stopSpin();closeStart();$("sm").textContent="";
       if(mapMode==="simple"){skipRef=true;focusGlobeBounds(bb);}else{
       map.jumpTo({pitch:0,bearing:0,padding:noPad});skipRef=true;
-      map.fitBounds(bb,{padding:(()=>{const v=viewPad(70);return{top:v.top,left:v.left+30,right:30,bottom:v.bottom+30};})(),maxZoom:st.city?11:(st.state?7:5),duration:2200,essential:true});
+      map.fitBounds(bb,{padding:(()=>{const v=viewPad(70);return{top:v.top,left:v.left+30,right:30,bottom:v.bottom+30};})(),maxZoom:st.city?10:(st.state?7:5),duration:2200,essential:true});
       }
     };
     const goLoc=(lon,lat)=>{moved=true;exitIntro();stopSpin();closeStart();filterActive=false;$("sm").textContent="";
-      if(mapMode==="simple"){animGlobe(lon,lat,2.6,1500);return;}
+      if(mapMode==="simple"){animGlobe(lon,lat,gFitZoom()*1.05,1500);return;}
       map.flyTo({center:[lon,lat],zoom:8,pitch:0,bearing:0,curve:1.6,speed:.8,essential:true,padding:viewPad()});};
     $("loc").onclick=()=>{
       if(userPos){goLoc(userPos[0],userPos[1]);return;}
@@ -749,7 +756,8 @@ map.on("load",installMapLayers); // o catálogo de rádios NÃO depende mais do 
     const dead=s=>isBad(s.id)||isBad(urlKey(s));
     function flySel(s,fast){
       if(mapMode==="simple"){rotateGlobeTo(s,fast);return;}
-      map.flyTo({center:[s.lon,s.lat],zoom:map.getMaxZoom(),pitch:40,curve:fast?1.4:1.7,speed:fast?1.3:.7,essential:true,padding:{...noPad,...(innerWidth>700?{left:document.body.classList.contains("list")?420:0}:{bottom:$("side").offsetHeight+16})}});
+      const hd=_hopDur;_hopDur=0;
+      map.flyTo({center:[s.lon,s.lat],zoom:Math.max(map.getZoom(),10),pitch:40,curve:fast?1.4:1.7,speed:fast?1.3:.7,...(hd?{duration:hd,easing:e=>e<.5?4*e*e*e:1-Math.pow(-2*e+2,3)/2}:{}),essential:true,padding:{...noPad,...(innerWidth>700?{left:document.body.classList.contains("list")?420:0}:{bottom:$("side").offsetHeight+16})}});
     }
 
     /* ===== Diagnóstico: stream atual e restauração de rádios removidas ===== */
@@ -918,8 +926,20 @@ map.on("load",installMapLayers); // o catálogo de rádios NÃO depende mais do 
       c.font="18px sans-serif";c.textAlign="center";
       for(const f of favs){if(dead(f))continue;const p=gP(f.lon,f.lat,g);if(p[2]<=.02)continue;
         c.beginPath();c.arc(p[0],p[1],4.5,0,6.2832);c.fillStyle="#ff2d3d";c.fill();c.strokeStyle="#fff";c.lineWidth=1.5;c.stroke();c.fillText("\u2764\uFE0F",p[0],p[1]-9);}
+      // esteira do sorteio (some aos poucos) + anel branco serrilhado no avanço
+      if(jet&&jet.trail.length>1){
+        const nw=performance.now();c.lineCap="round";
+        for(let i=1;i<jet.trail.length;i++){
+          const a=1-(nw-jet.trail[i].t)/TRAIL_MS;if(a<=0)continue;
+          const p0=gP(jet.trail[i-1].lon,jet.trail[i-1].lat,g),p1=gP(jet.trail[i].lon,jet.trail[i].lat,g);if(p0[2]<=0||p1[2]<=0)continue;
+          c.beginPath();c.moveTo(p0[0],p0[1]);c.lineTo(p1[0],p1[1]);
+          c.strokeStyle="rgba(255,255,255,"+(a*.18)+")";c.lineWidth=2+9*a;c.stroke();
+          c.strokeStyle="rgba(255,255,255,"+(a*.9)+")";c.lineWidth=.8+3*a*a;c.stroke();
+        }
+      }
+      if(jet&&jet.transit){const p=gP(jet.head.lon,jet.head.lat,g);if(p[2]>0)serratedRing(c,p[0],p[1],19,18,4,performance.now()/900);}
       // rádio selecionada (anel pulsante enquanto toca)
-      if(selected&&Number.isFinite(selected.lat)){const p=gP(selected.lon,selected.lat,g);
+      if(selected&&Number.isFinite(selected.lat)&&!(jet&&jet.transit)){const p=gP(selected.lon,selected.lat,g);
         if(p[2]>.02){const k=!audio.paused?.5+.5*Math.sin(Date.now()/420):0;
           c.beginPath();c.arc(p[0],p[1],17+7*k,0,6.2832);c.strokeStyle="rgba(255,45,61,"+(1-.55*k)+")";c.lineWidth=3;c.stroke();
           c.beginPath();c.arc(p[0],p[1],3.5+1.5*k,0,6.2832);c.fillStyle="#ff2d3d";c.fill();c.strokeStyle="#fff";c.lineWidth=1.5;c.stroke();}}
@@ -929,7 +949,9 @@ map.on("load",installMapLayers); // o catálogo de rádios NÃO depende mais do 
         else if(el){const p=gP(globeHint.s.lon,globeHint.s.lat,g);if(p[2]>.05){el.style.display="";el.style.left=p[0]+"px";el.style.top=p[1]+"px";}else el.style.display="none";}}
     }
     function globeSettled(){if(skipRef){skipRef=false;return;}if(filterActive)return;refresh({lat:gLat,lng:gLon});}
+    function gFitZoom(){const g=gGeom(),r0=g.r/gZoom;return Math.max(1,Math.min(g.w,g.h)*.46/r0);} // zoom em que o globo inteiro cabe na tela
     function animGlobe(lon,lat,z,dur){
+      gInertia=null;gZoomT=null;
       const dl=((lon-gLon+540)%360)-180;
       gAnim={t0:performance.now(),dur:Math.max(1,dur),a:[gLon,gLat,gZoom],b:[gLon+dl,clampLat(lat),Math.max(1,Math.min(gMaxZoom(),z))]};gDirty=true;
     }
@@ -940,47 +962,68 @@ map.on("load",installMapLayers); // o catálogo de rádios NÃO depende mais do 
       if(k>=1){gAnim=null;gZoom=A.b[2];gLon=wrapLon(A.b[0]);gLat=A.b[1];globeSettled();}
     }
     function rotateGlobeTo(s,fast){ // gira suavemente até a rádio escolhida
-      const dist=km({lat:gLat,lon:gLon},s)/111,dur=Math.min(2400,Math.max(900,700+dist*9))*(fast?.55:1);
-      animGlobe(s.lon,s.lat,Math.max(gZoom,2.6),dur); // limitado ao zoom em que o globo ocupa a tela
+      const dist=km({lat:gLat,lon:gLon},s)/111,dur=_hopDur||Math.min(2400,Math.max(900,700+dist*9))*(fast?.55:1);_hopDur=0;
+      animGlobe(s.lon,s.lat,Math.min(gFitZoom()*1.05,gMaxZoom()),dur); // zoom moderado: o globo continua inteiro na tela
     }
     function focusGlobeBounds(bb){
       const w=bb.getWest(),e=bb.getEast(),s=bb.getSouth(),n=bb.getNorth(),lat=(s+n)/2,span=Math.max((e-w)*Math.cos(lat*D2R),n-s,2);
-      animGlobe((w+e)/2,lat,150/span,1600);
+      animGlobe((w+e)/2,lat,Math.min(150/span,gFitZoom()*1.5),1600);
     }
     function pickAt(x,y){
       const g=gGeom();let best=null,bd=26;
       for(const s of stations){const p=gP(s.lon,s.lat,g);if(p[2]<=.05)continue;const d=Math.hypot(p[0]-x,p[1]-y);if(d<bd){bd=d;best=s;}}
       return best;
     }
+    let gVel={x:0,y:0},gLastMove=0,gInertia=null,gZoomT=null,gPinched=false;
     globeCanvas.addEventListener("pointerdown",e=>{
       gp.set(e.pointerId,{x:e.clientX,y:e.clientY});try{globeCanvas.setPointerCapture(e.pointerId);}catch{}
-      gMoved=0;gAnim=null;stopSpin();hideHint();globeCanvas.classList.add("drag");
+      if(gp.size===1){gPinched=false;gMoved=0;}
+      gAnim=null;gInertia=null;gZoomT=null;gVel={x:0,y:0};gLastMove=0;stopSpin();hideHint();globeCanvas.classList.add("drag");
     });
     globeCanvas.addEventListener("pointermove",e=>{
-      const prev=gp.get(e.pointerId);if(!prev)return;const dx=e.clientX-prev.x,dy=e.clientY-prev.y;
-      if(gp.size===1){gMoved+=Math.abs(dx)+Math.abs(dy);const k=57.3/gGeom().r;gLon=wrapLon(gLon-dx*k);gLat=clampLat(gLat+dy*k);gDirty=true;stopSpin();}
-      else if(gp.size===2){const o=[...gp.entries()].find(([id])=>id!==e.pointerId)[1];
+      const prev=gp.get(e.pointerId);if(!prev)return;const dx=e.clientX-prev.x,dy=e.clientY-prev.y,now=performance.now();
+      if(gp.size===1){
+        gMoved+=Math.abs(dx)+Math.abs(dy);const k=57.3/gGeom().r,dt=Math.max(4,now-(gLastMove||now-16));
+        gLon=wrapLon(gLon-dx*k);gLat=clampLat(gLat+dy*k);
+        gVel={x:gVel.x*.4+(-dx*k/dt)*.6,y:gVel.y*.4+(dy*k/dt)*.6};gLastMove=now;gDirty=true;stopSpin();
+      }else if(gp.size===2){const o=[...gp.entries()].find(([id])=>id!==e.pointerId)[1];
         const d0=Math.hypot(prev.x-o.x,prev.y-o.y),d1=Math.hypot(e.clientX-o.x,e.clientY-o.y);
-        if(d0>0){gZoom=Math.max(.8,Math.min(gMaxZoom(),gZoom*d1/d0));gDirty=true;}gMoved+=99;stopSpin();}
+        if(d0>0){gZoom=Math.max(.8,Math.min(gMaxZoom(),gZoom*d1/d0));gDirty=true;}gPinched=true;gMoved+=99;stopSpin();}
       gp.set(e.pointerId,{x:e.clientX,y:e.clientY});
     });
     const gUp=e=>{
       if(!gp.has(e.pointerId))return;gp.delete(e.pointerId);
       if(gp.size===0){globeCanvas.classList.remove("drag");
         if(gMoved<8&&e.type==="pointerup"&&mapMode==="simple"){const b=globeCanvas.getBoundingClientRect(),s=pickAt(e.clientX-b.left,e.clientY-b.top);if(s){navCtx=tabCtx();selectStation(s);}}
-        else if(gMoved>=8)globeSettled();}
+        else if(gMoved>=8){
+          const sp=Math.hypot(gVel.x,gVel.y);
+          if(e.type==="pointerup"&&!gPinched&&gLastMove&&performance.now()-gLastMove<90&&sp>.004){ // solto em movimento: continua deslizando e desacelera
+            const c=Math.min(1,.4/sp);gInertia={x:gVel.x*c,y:gVel.y*c,t:performance.now()};
+          }else globeSettled();
+        }
+      }
     };
     globeCanvas.addEventListener("pointerup",gUp);globeCanvas.addEventListener("pointercancel",gUp);
-    globeCanvas.addEventListener("wheel",e=>{e.preventDefault();stopSpin();hideHint();gZoom=Math.max(.8,Math.min(gMaxZoom(),gZoom*Math.exp(-e.deltaY*.0015)));gDirty=true;},{passive:false});
+    globeCanvas.addEventListener("wheel",e=>{e.preventDefault();stopSpin();hideHint();gInertia=null;gZoomT=Math.max(.8,Math.min(gMaxZoom(),(gZoomT??gZoom)*Math.exp(-e.deltaY*.0015)));},{passive:false});
     addEventListener("resize",()=>{gDirty=true;});
     function globeLoop(){
+      const nowJ=performance.now();jetStep(nowJ);
       if(mapMode==="simple"){
-        const now=performance.now();
+        const now=nowJ;if(jet)gDirty=true;
         if(gAnim){stepAnim(now);gDirty=true;}
-        else if(!selected&&gp.size===0&&!document.hidden&&Date.now()-lastAct>4000&&!filterActive&&gZoom<=1.6){gLon=wrapLon(gLon+.08);gDirty=true;}
+        else{
+          if(gInertia){ // desliza no impulso restante e desacelera até parar
+            const dt=Math.min(50,now-gInertia.t),f=Math.exp(-dt/240);gInertia.t=now;
+            gLon=wrapLon(gLon+gInertia.x*dt);gLat=clampLat(gLat+gInertia.y*dt);if(Math.abs(gLat)>=84.9)gInertia.y=0;
+            gInertia.x*=f;gInertia.y*=f;lastAct=Date.now();gDirty=true;
+            if(Math.hypot(gInertia.x,gInertia.y)<.0025){gInertia=null;globeSettled();}
+          }
+          if(gZoomT!=null){gZoom+=(gZoomT-gZoom)*.2;gDirty=true;if(Math.abs(gZoomT-gZoom)<.003){gZoom=gZoomT;gZoomT=null;}}
+          if(!selected&&gp.size===0&&!gInertia&&gZoomT==null&&!document.hidden&&Date.now()-lastAct>4000&&!filterActive&&gZoom<=1.6){gLon=wrapLon(gLon+.08);gDirty=true;}
+        }
         const pulsing=selected&&!audio.paused;
         if((gDirty||pulsing||globeHint)&&now-gLastDraw>=(gDirty?14:45)){gDirty=false;gLastDraw=now;drawGlobe();}
-      }
+      }else jetMapFrame(nowJ);
       requestAnimationFrame(globeLoop);
     }
 
@@ -1098,6 +1141,51 @@ void main(){
     {let saved=null;try{saved=localStorage.getItem("radiomaps:mode");}catch{}
      const ok=["simple:atual","simple:antigo","simple:jurassico","esri","satellite"].includes(saved);
      if(ok&&saved!=="simple:atual")setMapMode(saved);else loadEarth(eraKey);}
+    /* ===== Esteira (rastro) e anel branco serrilhado do sorteio ===== */
+    let jet=null,_hopDur=0,jetMk=null,jetMapOn=false,redShown=true;
+    const TRAIL_MS=2200;
+    const hopDur=(a,b,fast)=>{const deg=km({lat:a.lat,lon:a.lon},{lat:b.lat,lon:b.lon})/111;return Math.min(2400,Math.max(900,700+deg*9))*(fast?.55:1);};
+    const viewCenter=()=>{if(mapMode==="simple")return{lon:gLon,lat:gLat};const c=map.getCenter();return{lon:c.lng,lat:c.lat};};
+    function gcInterp(a,b,t){ // ponto no caminho mais curto (círculo máximo) entre a e b
+      const r=D2R,la1=a.lat*r,lo1=a.lon*r,la2=b.lat*r,lo2=b.lon*r;
+      const x1=Math.cos(la1)*Math.cos(lo1),y1=Math.cos(la1)*Math.sin(lo1),z1=Math.sin(la1),x2=Math.cos(la2)*Math.cos(lo2),y2=Math.cos(la2)*Math.sin(lo2),z2=Math.sin(la2);
+      const om=Math.acos(Math.min(1,Math.max(-1,x1*x2+y1*y2+z1*z2)));if(om<1e-6)return{lon:b.lon,lat:b.lat};
+      const sn=Math.sin(om),A=Math.sin((1-t)*om)/sn,B=Math.sin(t*om)/sn,x=A*x1+B*x2,y=A*y1+B*y2,z=A*z1+B*z2;
+      return{lon:Math.atan2(y,x)/r,lat:Math.atan2(z,Math.hypot(x,y))/r};
+    }
+    function jetStart(from,to,dur){
+      const now=performance.now();
+      jet={from:{lon:from.lon,lat:from.lat},to:{lon:to.lon,lat:to.lat},t0:now,dur:Math.max(300,dur),head:{lon:from.lon,lat:from.lat},trail:jet?jet.trail:[],transit:true,done:false};
+    }
+    function jetEnd(){if(jet)jet.transit=false;} // o anel volta a ser o vermelho de "tocando"; a esteira continua sumindo
+    function jetStep(now){
+      if(!jet)return;
+      if(!jet.done){const k=Math.min(1,(now-jet.t0)/jet.dur),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+        jet.head=gcInterp(jet.from,jet.to,e);jet.trail.push({lon:jet.head.lon,lat:jet.head.lat,t:now});if(k>=1)jet.done=true;}
+      while(jet.trail.length&&now-jet.trail[0].t>TRAIL_MS)jet.trail.shift();
+      if(!jet.transit&&!jet.trail.length)jet=null;
+    }
+    function serratedRing(c,x,y,r,teeth,amp,rot){
+      c.save();c.beginPath();
+      for(let i=0;i<teeth*2;i++){const a=rot+i*Math.PI/teeth,rr=i%2?r+amp:r;const px=x+rr*Math.cos(a),py=y+rr*Math.sin(a);i?c.lineTo(px,py):c.moveTo(px,py);}
+      c.closePath();c.shadowColor="rgba(255,255,255,.9)";c.shadowBlur=8;c.strokeStyle="#fff";c.lineWidth=2;c.lineJoin="miter";c.stroke();c.restore();
+    }
+    const JET_SVG=(()=>{let d="";const n=18;for(let i=0;i<n*2;i++){const a=i*Math.PI/n,r=i%2?21:17;d+=(i?"L":"M")+(24+r*Math.cos(a)).toFixed(1)+" "+(24+r*Math.sin(a)).toFixed(1);}return'<svg viewBox="0 0 48 48" width="48" height="48"><path d="'+d+'Z" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="miter"/></svg>';})();
+    function setRedRing(v){if(v===redShown)return;redShown=v;["ring","dot"].forEach(id=>{try{if(map.getLayer(id))map.setLayoutProperty(id,"visibility",v?"visible":"none");}catch{}});}
+    function jetMapFrame(now){ // mesma esteira e anel nos modos de satélite (camadas do MapLibre)
+      const src=map.getSource&&map.getSource("trail");
+      if(!jet){if(jetMapOn){if(src)src.setData({type:"FeatureCollection",features:[]});if(jetMk){jetMk.remove();jetMk=null;}setRedRing(true);jetMapOn=false;}return;}
+      jetMapOn=true;
+      if(src){const f=[];for(let i=1;i<jet.trail.length;i++){const a=1-(now-jet.trail[i].t)/TRAIL_MS;if(a<=0)continue;
+        const p0=jet.trail[i-1],p1=jet.trail[i];let lo=p1.lon;if(lo-p0.lon>180)lo-=360;else if(p0.lon-lo>180)lo+=360;
+        f.push({type:"Feature",geometry:{type:"LineString",coordinates:[[p0.lon,p0.lat],[lo,p1.lat]]},properties:{a:a*.9,w:.8+3.5*a*a}});}
+        src.setData({type:"FeatureCollection",features:f});}
+      if(jet.transit){
+        if(!jetMk){const w=document.createElement("div");w.className="jetwrap";w.innerHTML='<div class="jetring">'+JET_SVG+'</div>';jetMk=new maplibregl.Marker({element:w}).setLngLat([jet.head.lon,jet.head.lat]).addTo(map);}
+        jetMk.setLngLat([jet.head.lon,jet.head.lat]);setRedRing(false);
+      }else{if(jetMk){jetMk.remove();jetMk=null;}setRedRing(true);}
+    }
+    /* ===== fim da esteira ===== */
     globeLoop();spinLoop();loadStations();
 </script>
 </body>
