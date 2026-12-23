@@ -222,7 +222,7 @@ body.esri-mode #esriAttr{display:block}
 const MAPTILER_KEY="COLOQUE_SUA_NOVA_CHAVE_MAPTILER_AQUI"; // só é usada no modo Satélite 3D
 const HOME={center:[-51.18,-29.9],zoom:1.8};
 const RADIOMAPS_API="";
-const APP_VERSION="2026.12.22-c"; // muda a cada atualização do app
+const APP_VERSION="2026.12.22-d"; // muda a cada atualização do app
 let catMeta={t:0,n:0};
 const CATALOG_URL="estacoes.json"; // catálogo único gerado por construtor.html
 const DIAL_URL="dialtuner_br.json"; // gerado por sync_dialtuner.mjs (opcional)
@@ -231,7 +231,7 @@ const CUSTOM_STATIONS=[]; // rádios fixas, sem filtros: {id,name,city,state,cou
 const $=id=>document.getElementById(id), audio=$("audio");
 let stations=[], selected=null, interacting=false, lastSel=0, lastAct=0, lastSpin=0, skipRef=false;
 let mapMode="simple",mapLayersReady=false,mapHandlersReady=false;
-const ESRI_STYLE={version:8,sources:{esri:{type:"raster",tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,maxzoom:17,attribution:"Esri, Maxar, Earthstar Geographics e a comunidade de usuários GIS"}},layers:[{id:"esri",type:"raster",source:"esri"}]};
+const ESRI_STYLE={version:8,projection:{type:"globe"},sources:{esri:{type:"raster",tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,maxzoom:17,attribution:"Esri, Maxar, Earthstar Geographics e a comunidade de usuários GIS"}},layers:[{id:"esri",type:"raster",source:"esri"}]};
 const EMPTY_STYLE={version:8,sources:{},layers:[{id:"background",type:"background",paint:{"background-color":"#02070f"}}]};
 const map=new maplibregl.Map({container:"map",style:EMPTY_STYLE,center:HOME.center,zoom:HOME.zoom,minZoom:.8,maxZoom:17,maxPitch:75,attributionControl:false});
 map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),"bottom-right");
@@ -994,13 +994,13 @@ map.on("load",installMapLayers); // o catálogo de rádios NÃO depende mais do 
       document.body.classList.toggle("simple-mode",mode==="simple");document.body.classList.toggle("esri-mode",mode==="esri");
       $("mapMode").value=curVal();$("b2").hidden=$("b3").hidden=mode==="simple";
       if(mode==="simple"){
-        if(prev!=="simple"){const c=map.getCenter();gLon=c.lng;gLat=clampLat(c.lat);gZoom=Math.max(1,Math.min(4,1+(map.getZoom()-2)*.5));mapLayersReady=false;map.setStyle(EMPTY_STYLE);}
+        if(prev!=="simple"){const c=map.getCenter();gLon=c.lng;gLat=clampLat(c.lat);gZoom=Math.max(1,Math.min(4,1+(map.getZoom()-2)*.5));mapLayersReady=false;map.setStyle(EMPTY_STYLE,{diff:false});}
         loadEarth(eraKey);gDirty=true;return;
       }
       exitIntro();
       map.jumpTo({center:[gLon,gLat],zoom:Math.max(1.8,Math.min(8,1.5+gZoom*1.2)),pitch:0,bearing:0,padding:noPad});
       mapLayersReady=false;
-      map.setStyle(mode==="esri"?ESRI_STYLE:`https://api.maptiler.com/maps/satellite/style.json?key=${MAPTILER_KEY}`);
+      map.setStyle(mode==="esri"?ESRI_STYLE:`https://api.maptiler.com/maps/satellite/style.json?key=${MAPTILER_KEY}`,{diff:false});
       map.once("style.load",()=>{geocodeMissing(stations).then(()=>{pushStations();gDirty=true;});});
     }
     $("mapMode").addEventListener("change",e=>setMapMode(e.target.value));
