@@ -171,10 +171,16 @@ body.simple-mode .maplibregl-ctrl{display:none!important}
 #globeCanvas.drag{cursor:grabbing}
 #mapMode{background:var(--bg);color:#e8f5ff;border:1px solid #ffffff30;border-radius:12px;padding:0 12px;height:46px;font-size:14px;max-width:220px;cursor:pointer}
 @media(max-width:700px){.top #mapMode{flex:1.8 1 0;min-width:0;height:48px;font-size:12px;padding:0 6px}}
+#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:60;max-width:90vw;background:#0b1a2ef0;color:#e8f5ff;border:1px solid #22d3ee88;border-radius:12px;padding:12px 16px;font-size:13px;text-align:center;opacity:0;pointer-events:none;transition:opacity .3s}
+#toast.on{opacity:1}
+#esriAttr{display:none;position:fixed;left:46px;bottom:6px;z-index:4;font-size:10px;color:#d5e6f5;text-shadow:0 1px 3px #000;pointer-events:none}
+body.esri-mode #esriAttr{display:block}
+@media(max-width:700px){#esriAttr{display:none!important}}
 </style>
 </head>
 <body>
 <div id="map"></div>
+<div id="toast"></div><div id="esriAttr">Imagens: Esri, Maxar, Earthstar Geographics e a comunidade GIS</div>
 <div id="staticGlobe" aria-label="Globo terrestre fixo, sem serviços de mapas"><canvas id="globeGL"></canvas><canvas id="globeCanvas"></canvas></div>
 <div id="hero"><b>RADIOMAPS</b><i>SINTONIZE O PLANETA</i></div>
 <div id="start" hidden>
@@ -187,7 +193,7 @@ body.simple-mode .maplibregl-ctrl{display:none!important}
  <div id="sm"></div><div class="verTxt vstart"></div>
 </div>
 <button id="startBtn">⌂ INÍCIO</button>
-<div class="top"><select id="mapMode" aria-label="Modo do mapa"><option value="simple" selected>Globo fixo • sem API</option><option value="satellite">Satélite 3D • MapTiler</option></select><button id="home">Visão global</button><button id="b2">2D</button><button id="b3">3D</button><button id="fs" class="mobonly">Tela cheia</button><button id="pwr" class="mobonly">⏻ Sair</button></div>
+<div class="top"><select id="mapMode" aria-label="Modo do mapa"><optgroup label="Globo fixo (sem API)"><option value="simple:atual" selected>Globo • Atual</option><option value="simple:antigo">Globo • Antigo</option><option value="simple:jurassico">Globo • Jurássico</option></optgroup><optgroup label="Satélite"><option value="esri">Satélite • Esri (sem chave)</option><option value="satellite">Satélite • MapTiler (chave)</option></optgroup></select><button id="home">Visão global</button><button id="b2">2D</button><button id="b3">3D</button><button id="fs" class="mobonly">Tela cheia</button><button id="pwr" class="mobonly">⏻ Sair</button></div>
 <div id="side">
  <div id="panel">
   <div id="ph"><div class="av" id="av">♪</div><div class="t"><div id="pt">RadioMaps</div><div id="ps">Explore o globo</div></div><div id="clock"></div></div>
@@ -216,7 +222,7 @@ body.simple-mode .maplibregl-ctrl{display:none!important}
 const MAPTILER_KEY="COLOQUE_SUA_NOVA_CHAVE_MAPTILER_AQUI"; // só é usada no modo Satélite 3D
 const HOME={center:[-51.18,-29.9],zoom:1.8};
 const RADIOMAPS_API="";
-const APP_VERSION="2026.12.22-b"; // muda a cada atualização do app
+const APP_VERSION="2026.12.22-c"; // muda a cada atualização do app
 let catMeta={t:0,n:0};
 const CATALOG_URL="estacoes.json"; // catálogo único gerado por construtor.html
 const DIAL_URL="dialtuner_br.json"; // gerado por sync_dialtuner.mjs (opcional)
@@ -225,11 +231,12 @@ const CUSTOM_STATIONS=[]; // rádios fixas, sem filtros: {id,name,city,state,cou
 const $=id=>document.getElementById(id), audio=$("audio");
 let stations=[], selected=null, interacting=false, lastSel=0, lastAct=0, lastSpin=0, skipRef=false;
 let mapMode="simple",mapLayersReady=false,mapHandlersReady=false;
+const ESRI_STYLE={version:8,sources:{esri:{type:"raster",tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,maxzoom:17,attribution:"Esri, Maxar, Earthstar Geographics e a comunidade de usuários GIS"}},layers:[{id:"esri",type:"raster",source:"esri"}]};
 const EMPTY_STYLE={version:8,sources:{},layers:[{id:"background",type:"background",paint:{"background-color":"#02070f"}}]};
 const map=new maplibregl.Map({container:"map",style:EMPTY_STYLE,center:HOME.center,zoom:HOME.zoom,minZoom:.8,maxZoom:17,maxPitch:75,attributionControl:false});
 map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),"bottom-right");
 map.addControl(new maplibregl.AttributionControl({compact:true}),"bottom-left");
-map.on("error",e=>{console.error(e.error||e);const m=String((e.error&&e.error.message)||"");if(mapMode==="satellite"&&/40[13]|429|Forbidden|Unauthorized|Too Many/i.test(m)&&!window._satFb){window._satFb=1;setMapMode("simple");$("pl2").textContent="Satélite indisponível (limite da chave MapTiler). Voltei ao globo fixo.";}});
+map.on("error",e=>{console.error(e.error||e);const m=String((e.error&&e.error.message)||"");if(mapMode!=="simple"&&/40[13]|429|Forbidden|Unauthorized|Too Many/i.test(m)&&!window._satFb){window._satFb=1;setMapMode("simple:"+eraKey);toast("Satélite indisponível (limite ou chave). Voltei ao globo fixo.");}});
 let intro=true; document.body.classList.add("intro");
 const noPad={top:0,bottom:0,left:0,right:0};
 const exitIntro=()=>{if(!intro)return;intro=false;document.body.classList.remove("intro");scheduleHint();if(!bgm.paused)fadeTo(bgm,0,800,()=>bgm.pause());};
@@ -243,16 +250,16 @@ function installMapLayers(){
   if(!map.isStyleLoaded())return;
   if(!map.getSource("stations"))map.addSource("stations",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
   if(!map.getSource("sel"))map.addSource("sel",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
-  if(!map.getLayer("glow"))map.addLayer({id:"glow",type:"circle",source:"stations",paint:{"circle-radius":["interpolate",["linear"],["zoom"],1,9,5,13,10,20,16,28],"circle-color":"#38bdf8","circle-opacity":.2,"circle-blur":1}});
-  if(!map.getLayer("glow2"))map.addLayer({id:"glow2",type:"circle",source:"stations",paint:{"circle-radius":["interpolate",["linear"],["zoom"],1,5,5,7,10,11,16,15],"circle-color":"#60a5fa","circle-opacity":.4,"circle-blur":.7}});
-  if(!map.getLayer("pt"))map.addLayer({id:"pt",type:"circle",source:"stations",paint:{"circle-radius":["interpolate",["linear"],["zoom"],1,2.2,3,2.6,5,3.2,10,4.5,16,6],"circle-color":"#dbeafe","circle-opacity":1,"circle-stroke-color":"#2563eb","circle-stroke-width":.7,"circle-stroke-opacity":.7}});
+  if(!map.getLayer("glow"))map.addLayer({id:"glow",type:"circle",source:"stations",paint:{"circle-radius":["interpolate",["linear"],["zoom"],1,9,5,13,10,20,16,28],"circle-color":"#22ff77","circle-opacity":.24,"circle-blur":1}});
+  if(!map.getLayer("glow2"))map.addLayer({id:"glow2",type:"circle",source:"stations",paint:{"circle-radius":["interpolate",["linear"],["zoom"],1,5,5,7,10,11,16,15],"circle-color":"#4dff94","circle-opacity":.45,"circle-blur":.7}});
+  if(!map.getLayer("pt"))map.addLayer({id:"pt",type:"circle",source:"stations",paint:{"circle-radius":["interpolate",["linear"],["zoom"],1,2.2,3,2.6,5,3.2,10,4.5,16,6],"circle-color":"#c9ffdc","circle-opacity":1,"circle-stroke-color":"#00c853","circle-stroke-width":.8,"circle-stroke-opacity":.8}});
   if(!map.getSource("favs"))map.addSource("favs",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
   if(!map.getLayer("fav-c"))map.addLayer({id:"fav-c",type:"circle",source:"favs",paint:{"circle-radius":["interpolate",["linear"],["zoom"],1,4.5,8,6],"circle-color":"#ff2d3d","circle-stroke-color":"#fff","circle-stroke-width":1.5}});
   if(!map.getLayer("ring"))map.addLayer({id:"ring",type:"circle",source:"sel",paint:{"circle-radius":20,"circle-color":"rgba(0,0,0,0)","circle-stroke-color":"#ff2d3d","circle-stroke-width":3}});
   if(!map.getLayer("dot"))map.addLayer({id:"dot",type:"circle",source:"sel",paint:{"circle-radius":3.5,"circle-color":"#ff2d3d","circle-stroke-color":"#fff","circle-stroke-width":1.5}});
   if(!mapHandlersReady){
     mapHandlersReady=true;
-    map.on("click",e=>{if(mapMode!=="satellite")return;const R=26,ids=["fav-c","pt"].filter(id=>map.getLayer(id));const fs=map.queryRenderedFeatures([[e.point.x-R,e.point.y-R],[e.point.x+R,e.point.y+R]],{layers:ids});if(!fs.length)return;let best=null,bd=1e9;for(const f of fs){const pp=map.project(f.geometry.coordinates),d=Math.hypot(pp.x-e.point.x,pp.y-e.point.y)-(f.layer.id==="fav-c"?4:0);if(d<bd){bd=d;best=f;}}const s=best.layer.id==="fav-c"?favs.find(x=>x.id===best.properties.id):stations[best.properties.i];if(s){navCtx=tabCtx();selectStation(s);}});
+    map.on("click",e=>{if(mapMode==="simple")return;const R=26,ids=["fav-c","pt"].filter(id=>map.getLayer(id));const fs=map.queryRenderedFeatures([[e.point.x-R,e.point.y-R],[e.point.x+R,e.point.y+R]],{layers:ids});if(!fs.length)return;let best=null,bd=1e9;for(const f of fs){const pp=map.project(f.geometry.coordinates),d=Math.hypot(pp.x-e.point.x,pp.y-e.point.y)-(f.layer.id==="fav-c"?4:0);if(d<bd){bd=d;best=f;}}const s=best.layer.id==="fav-c"?favs.find(x=>x.id===best.properties.id):stations[best.properties.i];if(s){navCtx=tabCtx();selectStation(s);}});
     map.on("mouseenter","pt",()=>map.getCanvas().style.cursor="pointer");map.on("mouseleave","pt",()=>map.getCanvas().style.cursor="");
   }
   mapLayersReady=true;paintFavMap();
@@ -260,7 +267,7 @@ function installMapLayers(){
   pushStations();
 }
 map.on("style.load",()=>{
-  if(mapMode==="satellite"){
+  if(mapMode!=="simple"){
     map.setProjection({type:"globe"});
     map.setSky({"sky-color":"#1d4f7a","horizon-color":"#6fb7e8","fog-color":"#0b1d33","sky-horizon-blend":.6,"horizon-fog-blend":.5,"fog-ground-blend":.2,"atmosphere-blend":["interpolate",["linear"],["zoom"],0,1,5,1,7,0]});
   }else{try{map.setProjection({type:"mercator"});}catch{}}
@@ -463,7 +470,7 @@ map.on("load",installMapLayers); // o catálogo de rádios NÃO depende mais do 
 
     /* ===== Giro do globo ===== */
     function stopSpin(){lastAct=Date.now();}
-    function spinLoop(){if(mapMode==="satellite"&&!selected&&!interacting&&!document.hidden&&Date.now()-lastAct>4000&&!filterActive&&map.getZoom()<4&&!map.isMoving()){lastSpin=Date.now();const c=map.getCenter();map.setCenter([c.lng+.1,c.lat]);}requestAnimationFrame(spinLoop);}
+    function spinLoop(){if(mapMode!=="simple"&&!selected&&!interacting&&!document.hidden&&Date.now()-lastAct>4000&&!filterActive&&map.getZoom()<4&&!map.isMoving()){lastSpin=Date.now();const c=map.getCenter();map.setCenter([c.lng+.1,c.lat]);}requestAnimationFrame(spinLoop);}
     map.on("mousedown",()=>interacting=true);map.on("touchstart",()=>interacting=true);
     map.on("mouseup",()=>interacting=false);map.on("touchend",()=>interacting=false);map.on("dragstart",stopSpin);
     map.on("zoomstart",e=>{if(e.originalEvent)lastAct=Date.now();});
@@ -605,8 +612,8 @@ map.on("load",installMapLayers); // o catálogo de rádios NÃO depende mais do 
     }
 
     /* ===== 2D / 3D ===== */
-    $("b2").onclick=()=>{if(mapMode!=="satellite")return;exitIntro();map.easeTo({pitch:0,bearing:0,duration:700});};
-    $("b3").onclick=()=>{if(mapMode!=="satellite")return;exitIntro();map.easeTo({pitch:62,zoom:Math.max(map.getZoom(),5),duration:900});};
+    $("b2").onclick=()=>{if(mapMode==="simple")return;exitIntro();map.easeTo({pitch:0,bearing:0,duration:700});};
+    $("b3").onclick=()=>{if(mapMode==="simple")return;exitIntro();map.easeTo({pitch:62,zoom:Math.max(map.getZoom(),5),duration:900});};
     map.on("pitchend",()=>{const p=map.getPitch();$("b2").classList.toggle("on",p<5);$("b3").classList.toggle("on",p>=5);});
 
     /* ===== Cache no navegador (IndexedDB) ===== */
@@ -902,9 +909,9 @@ map.on("load",installMapLayers); // o catálogo de rádios NÃO depende mais do 
       if(gBuf.length<stations.length*2)gBuf=new Float32Array(stations.length*2+64);
       let n=0;for(const s of stations){const p=gP(s.lon,s.lat,g);if(p[2]<=.02)continue;gBuf[n++]=p[0];gBuf[n++]=p[1];}
       const sz=1.3+Math.min(gZoom,3)*.5,blob=(r,col)=>{c.fillStyle=col;c.beginPath();for(let i=0;i<n;i+=2){c.moveTo(gBuf[i]+r,gBuf[i+1]);c.arc(gBuf[i],gBuf[i+1],r,0,6.2832);}c.fill();};
-      if(useGL)blob(sz*1.9,"rgba(0,12,32,.34)");
-      blob(useGL?sz*1.3:sz*1.9,useGL?"rgba(56,189,248,.32)":"rgba(56,189,248,.13)");
-      c.fillStyle="#e0f2fe";for(let i=0;i<n;i+=2)c.fillRect(gBuf[i]-sz*.6,gBuf[i+1]-sz*.6,sz*1.2,sz*1.2);
+      if(useGL)blob(sz*1.9,"rgba(0,22,8,.36)");
+      blob(useGL?sz*1.3:sz*1.9,useGL?"rgba(40,255,120,.38)":"rgba(40,255,120,.16)");
+      c.fillStyle="#c4ffd9";for(let i=0;i<n;i+=2)c.fillRect(gBuf[i]-sz*.6,gBuf[i+1]-sz*.6,sz*1.2,sz*1.2);
       c.restore();
       if(!useGL){c.beginPath();c.arc(g.cx,g.cy,g.r,0,6.2832);c.strokeStyle="rgba(140,215,255,.35)";c.lineWidth=1.5;c.stroke();}
       // favoritas
@@ -978,19 +985,22 @@ map.on("load",installMapLayers); // o catálogo de rádios NÃO depende mais do 
     }
 
     /* ===== Modo do mapa: globo fixo (padrão, sem API) ou satélite 3D (MapTiler) ===== */
-    function setMapMode(mode){
-      const prev=mapMode;
-      if(mode==="satellite"&&(!MAPTILER_KEY||MAPTILER_KEY.startsWith("COLOQUE"))){alert("Para usar o Satélite 3D, coloque uma chave MapTiler em MAPTILER_KEY no início do arquivo.");$("mapMode").value="simple";return;}
-      mapMode=mode;try{localStorage.setItem("radiomaps:mode",mode);}catch{}
-      document.body.classList.toggle("simple-mode",mode==="simple");$("mapMode").value=mode;$("b2").hidden=$("b3").hidden=mode==="simple";
+    const curVal=()=>mapMode==="simple"?"simple:"+eraKey:mapMode;
+    function setMapMode(val){
+      const [mode,era]=String(val).split(":"),prev=mapMode;
+      if(mode==="satellite"&&(!MAPTILER_KEY||MAPTILER_KEY.startsWith("COLOQUE"))){toast("Para o modo MapTiler, coloque sua chave em MAPTILER_KEY no início do arquivo.");$("mapMode").value=curVal();return;}
+      mapMode=mode;if(mode==="simple"&&era)eraKey=era;
+      try{localStorage.setItem("radiomaps:mode",curVal());}catch{}
+      document.body.classList.toggle("simple-mode",mode==="simple");document.body.classList.toggle("esri-mode",mode==="esri");
+      $("mapMode").value=curVal();$("b2").hidden=$("b3").hidden=mode==="simple";
       if(mode==="simple"){
-        if(prev==="satellite"){const c=map.getCenter();gLon=c.lng;gLat=clampLat(c.lat);gZoom=Math.max(1,Math.min(4,1+(map.getZoom()-2)*.5));mapLayersReady=false;map.setStyle(EMPTY_STYLE);}
-        gDirty=true;return;
+        if(prev!=="simple"){const c=map.getCenter();gLon=c.lng;gLat=clampLat(c.lat);gZoom=Math.max(1,Math.min(4,1+(map.getZoom()-2)*.5));mapLayersReady=false;map.setStyle(EMPTY_STYLE);}
+        loadEarth(eraKey);gDirty=true;return;
       }
       exitIntro();
       map.jumpTo({center:[gLon,gLat],zoom:Math.max(1.8,Math.min(8,1.5+gZoom*1.2)),pitch:0,bearing:0,padding:noPad});
       mapLayersReady=false;
-      map.setStyle(`https://api.maptiler.com/maps/satellite/style.json?key=${MAPTILER_KEY}`);
+      map.setStyle(mode==="esri"?ESRI_STYLE:`https://api.maptiler.com/maps/satellite/style.json?key=${MAPTILER_KEY}`);
       map.once("style.load",()=>{geocodeMissing(stations).then(()=>{pushStations();gDirty=true;});});
     }
     $("mapMode").addEventListener("change",e=>setMapMode(e.target.value));
@@ -1000,27 +1010,28 @@ map.on("load",installMapLayers); // o catálogo de rádios NÃO depende mais do 
     function hideGlobeHint(){globeHint=null;const gh=$("ghint");if(gh)gh.remove();}
 
     document.body.classList.add("simple-mode");$("b2").hidden=$("b3").hidden=true; // padrão: globo fixo
-    {let saved=null;try{saved=localStorage.getItem("radiomaps:mode");}catch{}if(saved==="satellite")setMapMode("satellite");}
     /* ===== Terra com aparência real: textura NASA Blue Marble (terra.jpg / terra-2k.jpg) desenhada em WebGL, sem API ===== */
     function gMaxZoom(){ // zoom em que o globo preenche a tela inteira (nenhum canto fica sem Terra)
       const g=gGeom(),r0=g.r/gZoom,far=Math.max(Math.hypot(g.cx,g.cy),Math.hypot(g.w-g.cx,g.cy),Math.hypot(g.cx,g.h-g.cy),Math.hypot(g.w-g.cx,g.h-g.cy));
       return Math.max(1.5,far/r0);
     }
-    const glCv=$("globeGL");let GL=null,earthReady=false,glProg=null,glU={};
+    const glCv=$("globeGL");let GL=null,earthReady=false,glProg=null,glU={},glTex=null,eraKey="atual",curEraLoaded=null,eraLoading=0;
+    const ERA_HALO={atual:[.22,.55,1],antigo:[.86,.66,.36],jurassico:[.95,.55,.25]};
     try{GL=glCv.getContext("webgl2",{alpha:true,premultipliedAlpha:true,antialias:false});}catch{}
-    function initEarth(){
+    function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),5500);}
+    function initGL(){
       if(!GL)return;
       const VS="#version 300 es\nvoid main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.0-1.0,0.0,1.0);}";
       const FS=`#version 300 es
 precision highp float;
-uniform vec2 uRes;uniform vec3 uG;uniform vec2 uC;uniform sampler2D uTex;
+uniform vec2 uRes;uniform vec3 uG;uniform vec2 uC;uniform vec3 uH;uniform sampler2D uTex;
 out vec4 o;const float PI=3.14159265;
 void main(){
   vec2 f=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y);
   vec2 pq=vec2((f.x-uG.x)/uG.z,-(f.y-uG.y)/uG.z);
   float rho=length(pq);
   if(rho>1.28){o=vec4(0.0);return;}
-  if(rho>1.0){float t=(rho-1.0)/0.28;float a=pow(1.0-t,2.2)*0.55;o=vec4(vec3(0.22,0.55,1.0)*a,a);return;}
+  if(rho>1.0){float t=(rho-1.0)/0.28;float a=pow(1.0-t,2.2)*0.55;o=vec4(uH*a,a);return;}
   float z=sqrt(1.0-rho*rho),sl=sin(uC.y),cl=cos(uC.y);
   float lat=asin(clamp(pq.y*cl+z*sl,-1.0,1.0));
   float lon=uC.x+atan(pq.x,z*cl-pq.y*sl);
@@ -1031,7 +1042,7 @@ void main(){
   if(dA<=dB){gx=vec2(dFdx(uA),dFdx(v));gy=vec2(dFdy(uA),dFdy(v));}else{gx=vec2(dFdx(uB),dFdx(v));gy=vec2(dFdy(uB),dFdy(v));}
   vec3 col=textureGrad(uTex,vec2(uA,v),gx,gy).rgb;
   col*=0.80+0.28*z;
-  col+=vec3(0.10,0.22,0.45)*pow(1.0-z,3.0)*0.9;
+  col+=uH*0.45*pow(1.0-z,3.0)*0.9;
   float aa=clamp((1.0-rho)*uG.z,0.0,1.0);
   o=vec4(col*aa,aa);
 }`;
@@ -1039,29 +1050,54 @@ void main(){
         const sh=(t,src)=>{const x=GL.createShader(t);GL.shaderSource(x,src);GL.compileShader(x);if(!GL.getShaderParameter(x,GL.COMPILE_STATUS))throw new Error(GL.getShaderInfoLog(x));return x;};
         glProg=GL.createProgram();GL.attachShader(glProg,sh(GL.VERTEX_SHADER,VS));GL.attachShader(glProg,sh(GL.FRAGMENT_SHADER,FS));GL.linkProgram(glProg);
         if(!GL.getProgramParameter(glProg,GL.LINK_STATUS))throw new Error(GL.getProgramInfoLog(glProg));
-        glU={res:GL.getUniformLocation(glProg,"uRes"),g:GL.getUniformLocation(glProg,"uG"),c:GL.getUniformLocation(glProg,"uC"),t:GL.getUniformLocation(glProg,"uTex")};
-        const big=innerWidth>700&&GL.getParameter(GL.MAX_TEXTURE_SIZE)>=4096;let tried4k=big;
-        const img=new Image();
-        img.onload=()=>{
-          const tx=GL.createTexture();GL.bindTexture(GL.TEXTURE_2D,tx);GL.pixelStorei(GL.UNPACK_FLIP_Y_WEBGL,true);
-          GL.texImage2D(GL.TEXTURE_2D,0,GL.RGB,GL.RGB,GL.UNSIGNED_BYTE,img);GL.generateMipmap(GL.TEXTURE_2D);
-          GL.texParameteri(GL.TEXTURE_2D,GL.TEXTURE_MIN_FILTER,GL.LINEAR_MIPMAP_LINEAR);GL.texParameteri(GL.TEXTURE_2D,GL.TEXTURE_MAG_FILTER,GL.LINEAR);
-          GL.texParameteri(GL.TEXTURE_2D,GL.TEXTURE_WRAP_S,GL.REPEAT);GL.texParameteri(GL.TEXTURE_2D,GL.TEXTURE_WRAP_T,GL.CLAMP_TO_EDGE);
-          const an=GL.getExtension("EXT_texture_filter_anisotropic");if(an)GL.texParameterf(GL.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,GL.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
-          earthReady=true;gDirty=true;
-        };
-        img.onerror=()=>{if(tried4k){tried4k=false;img.src="terra-2k.jpg";}else{console.warn("[RadioMaps] textura da Terra não encontrada; usando o globo desenhado.");GL=null;}};
-        img.src=big?"terra.jpg":"terra-2k.jpg";
+        glU={res:GL.getUniformLocation(glProg,"uRes"),g:GL.getUniformLocation(glProg,"uG"),c:GL.getUniformLocation(glProg,"uC"),h:GL.getUniformLocation(glProg,"uH"),t:GL.getUniformLocation(glProg,"uTex")};
       }catch(e){console.warn("[RadioMaps] WebGL indisponível; usando o globo desenhado:",e);GL=null;}
+    }
+    /* Imagens dos tempos (você envia ao GitHub): globo-<tempo>-<desktop|celular>.jpg, formato 2:1 (ex.: 4096×2048 e 2048×1024) */
+    function eraFiles(era){
+      const mob=innerWidth<=700,a=mob?"celular":"desktop",b=mob?"desktop":"celular",f=["globo-"+era+"-"+a+".jpg","globo-"+era+"-"+b+".jpg"];
+      if(era==="atual")f.push(mob?"terra-2k.jpg":"terra.jpg","terra-2k.jpg","terra.jpg");
+      return f;
+    }
+    function setEarthTexture(img){
+      const max=GL.getParameter(GL.MAX_TEXTURE_SIZE);let src=img;
+      if(img.width>max){const cv=document.createElement("canvas");cv.width=max;cv.height=Math.round(img.height*max/img.width);cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);src=cv;}
+      const tx=GL.createTexture();GL.bindTexture(GL.TEXTURE_2D,tx);GL.pixelStorei(GL.UNPACK_FLIP_Y_WEBGL,true);
+      GL.texImage2D(GL.TEXTURE_2D,0,GL.RGB,GL.RGB,GL.UNSIGNED_BYTE,src);GL.generateMipmap(GL.TEXTURE_2D);
+      GL.texParameteri(GL.TEXTURE_2D,GL.TEXTURE_MIN_FILTER,GL.LINEAR_MIPMAP_LINEAR);GL.texParameteri(GL.TEXTURE_2D,GL.TEXTURE_MAG_FILTER,GL.LINEAR);
+      GL.texParameteri(GL.TEXTURE_2D,GL.TEXTURE_WRAP_S,GL.REPEAT);GL.texParameteri(GL.TEXTURE_2D,GL.TEXTURE_WRAP_T,GL.CLAMP_TO_EDGE);
+      const an=GL.getExtension("EXT_texture_filter_anisotropic");if(an)GL.texParameterf(GL.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,GL.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      if(glTex)GL.deleteTexture(glTex);glTex=tx;
+    }
+    function loadEarth(era){
+      if(!GL)return;
+      if(curEraLoaded===era)return;
+      const id=++eraLoading,files=eraFiles(era);
+      const next=i=>{
+        if(id!==eraLoading)return;
+        if(i>=files.length){
+          toast('Imagem do globo "'+era+'" não encontrada. Envie '+files[0]+' para a pasta do site.');
+          if(curEraLoaded&&curEraLoaded!==era){eraKey=curEraLoaded;$("mapMode").value="simple:"+eraKey;try{localStorage.setItem("radiomaps:mode","simple:"+eraKey);}catch{}}
+          return;
+        }
+        const img=new Image();
+        img.onload=()=>{if(id!==eraLoading)return;try{setEarthTexture(img);curEraLoaded=era;earthReady=true;gDirty=true;}catch(e){console.warn("[RadioMaps] textura:",e);next(i+1);}};
+        img.onerror=()=>next(i+1);img.src=files[i];
+      };
+      next(0);
     }
     function drawEarthGL(g,dpr){
       const W=Math.round(g.w*dpr),H=Math.round(g.h*dpr);
       if(glCv.width!==W||glCv.height!==H){glCv.width=W;glCv.height=H;}
       GL.viewport(0,0,W,H);GL.clearColor(0,0,0,0);GL.clear(GL.COLOR_BUFFER_BIT);GL.useProgram(glProg);
-      GL.uniform2f(glU.res,W,H);GL.uniform3f(glU.g,g.cx*dpr,g.cy*dpr,g.r*dpr);GL.uniform2f(glU.c,gLon*D2R,gLat*D2R);GL.uniform1i(glU.t,0);
+      GL.uniform2f(glU.res,W,H);GL.uniform3f(glU.g,g.cx*dpr,g.cy*dpr,g.r*dpr);GL.uniform2f(glU.c,gLon*D2R,gLat*D2R);
+      GL.uniform3fv(glU.h,ERA_HALO[curEraLoaded]||ERA_HALO.atual);GL.uniform1i(glU.t,0);
       GL.drawArrays(GL.TRIANGLES,0,3);
     }
-    initEarth();
+    initGL();
+    {let saved=null;try{saved=localStorage.getItem("radiomaps:mode");}catch{}
+     const ok=["simple:atual","simple:antigo","simple:jurassico","esri","satellite"].includes(saved);
+     if(ok&&saved!=="simple:atual")setMapMode(saved);else loadEarth(eraKey);}
     globeLoop();spinLoop();loadStations();
 </script>
 </body>
