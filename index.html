@@ -933,8 +933,8 @@ map.on("load",installMapLayers); // o catálogo de rádios NÃO depende mais do 
           const a=1-(nw-jet.trail[i].t)/TRAIL_MS;if(a<=0)continue;
           const p0=gP(jet.trail[i-1].lon,jet.trail[i-1].lat,g),p1=gP(jet.trail[i].lon,jet.trail[i].lat,g);if(p0[2]<=0||p1[2]<=0)continue;
           c.beginPath();c.moveTo(p0[0],p0[1]);c.lineTo(p1[0],p1[1]);
-          c.strokeStyle="rgba(255,255,255,"+(a*.18)+")";c.lineWidth=2+9*a;c.stroke();
-          c.strokeStyle="rgba(255,255,255,"+(a*.9)+")";c.lineWidth=.8+3*a*a;c.stroke();
+          c.strokeStyle="rgba(255,255,255,"+(a*.18)+")";c.lineWidth=3+12*a;c.stroke();
+          c.strokeStyle="rgba(255,255,255,"+(a*.9)+")";c.lineWidth=1.2+4*a*a;c.stroke();
         }
       }
       if(jet&&jet.transit){const p=gP(jet.head.lon,jet.head.lat,g);if(p[2]>0)serratedRing(c,p[0],p[1],19,18,4,performance.now()/900);}
@@ -1178,7 +1178,7 @@ void main(){
       jetMapOn=true;
       if(src){const f=[];for(let i=1;i<jet.trail.length;i++){const a=1-(now-jet.trail[i].t)/TRAIL_MS;if(a<=0)continue;
         const p0=jet.trail[i-1],p1=jet.trail[i];let lo=p1.lon;if(lo-p0.lon>180)lo-=360;else if(p0.lon-lo>180)lo+=360;
-        f.push({type:"Feature",geometry:{type:"LineString",coordinates:[[p0.lon,p0.lat],[lo,p1.lat]]},properties:{a:a*.9,w:.8+3.5*a*a}});}
+        f.push({type:"Feature",geometry:{type:"LineString",coordinates:[[p0.lon,p0.lat],[lo,p1.lat]]},properties:{a:a*.9,w:1.2+4*a*a}});}
         src.setData({type:"FeatureCollection",features:f});}
       if(jet.transit){
         if(!jetMk){const w=document.createElement("div");w.className="jetwrap";w.innerHTML='<div class="jetring">'+JET_SVG+'</div>';jetMk=new maplibregl.Marker({element:w}).setLngLat([jet.head.lon,jet.head.lat]).addTo(map);}
