@@ -225,7 +225,7 @@ body.esri-mode #esriAttr{display:block}
 const MAPTILER_KEY="COLOQUE_SUA_NOVA_CHAVE_MAPTILER_AQUI"; // só é usada no modo Satélite 3D
 const HOME={center:[-51.18,-29.9],zoom:1.8};
 const RADIOMAPS_API="";
-const APP_VERSION="2026.12.23-a"; // muda a cada atualização do app
+const APP_VERSION="2026.12.24-a"; // muda a cada atualização do app
 let catMeta={t:0,n:0};
 const CATALOG_URL="estacoes.json"; // catálogo único gerado por construtor.html
 const DIAL_URL="dialtuner_br.json"; // gerado por sync_dialtuner.mjs (opcional)
@@ -249,8 +249,8 @@ const introView=c=>{ // desktop: globo grande e inclinado (como o botão 3D); ce
 map.jumpTo(introView([HOME.center[0],HOME.center[1]*(innerWidth>700?.6:.3)]));
 addEventListener("resize",()=>{if(intro)map.jumpTo(introView(map.getCenter()));});
 map.touchPitch.disable();map.touchZoomRotate.disableRotation();
-function installMapLayers(){
-  if(!map.isStyleLoaded())return;
+function installMapLayers(){try{installMapLayersNow();}catch(e){console.warn("[RadioMaps] camadas do mapa:",e);}}
+function installMapLayersNow(){
   if(!map.getSource("stations"))map.addSource("stations",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
   if(!map.getSource("sel"))map.addSource("sel",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
   if(!map.getLayer("glow"))map.addLayer({id:"glow",type:"circle",source:"stations",paint:{"circle-radius":["interpolate",["linear"],["zoom"],1,9,5,13,10,20,16,28],"circle-color":"#22ff77","circle-opacity":.24,"circle-blur":1}});
@@ -278,7 +278,10 @@ map.on("style.load",()=>{
   }else{try{map.setProjection({type:"mercator"});}catch{}}
   installMapLayers();
 });
-map.on("load",installMapLayers); // o catálogo de rádios NÃO depende mais do carregamento do mapa
+map.on("load",installMapLayers);
+const needLayers=()=>{try{return mapMode!=="simple"&&!map.getLayer("pt");}catch{return false;}};
+map.on("styledata",()=>{if(needLayers())installMapLayers();}); // reserva: se o estilo terminar de carregar depois, recria as camadas
+map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rádios NÃO depende mais do carregamento do mapa
     async function fetchFromRadioMaps() {
       const r = await fetch(RADIOMAPS_API.endsWith(".json")?RADIOMAPS_API:`${RADIOMAPS_API}/stations`);
       if (!r.ok) throw new Error("HTTP " + r.status);
@@ -757,7 +760,7 @@ map.on("load",installMapLayers); // o catálogo de rádios NÃO depende mais do 
     function flySel(s,fast){
       if(mapMode==="simple"){rotateGlobeTo(s,fast);return;}
       const hd=_hopDur;_hopDur=0;
-      map.flyTo({center:[s.lon,s.lat],zoom:Math.max(map.getZoom(),10),pitch:40,curve:fast?1.4:1.7,speed:fast?1.3:.7,...(hd?{duration:hd,easing:e=>e<.5?4*e*e*e:1-Math.pow(-2*e+2,3)/2}:{}),essential:true,padding:{...noPad,...(innerWidth>700?{left:document.body.classList.contains("list")?420:0}:{bottom:$("side").offsetHeight+16})}});
+      map.flyTo({center:[s.lon,s.lat],zoom:Math.max(map.getZoom(),10),pitch:40,curve:1.7,speed:.7,essential:true,padding:{...noPad,...(innerWidth>700?{left:document.body.classList.contains("list")?420:0}:{bottom:$("side").offsetHeight+16})}});
     }
 
     /* ===== Diagnóstico: stream atual e restauração de rádios removidas ===== */
@@ -1037,13 +1040,13 @@ map.on("load",installMapLayers); // o catálogo de rádios NÃO depende mais do 
       document.body.classList.toggle("simple-mode",mode==="simple");document.body.classList.toggle("esri-mode",mode==="esri");
       $("mapMode").value=curVal();$("b2").hidden=$("b3").hidden=mode==="simple";
       if(mode==="simple"){
-        if(prev!=="simple"){const c=map.getCenter();gLon=c.lng;gLat=clampLat(c.lat);gZoom=Math.max(1,Math.min(4,1+(map.getZoom()-2)*.5));mapLayersReady=false;map.setStyle(EMPTY_STYLE,{diff:false});}
+        if(prev!=="simple"){const c=map.getCenter();gLon=c.lng;gLat=clampLat(c.lat);gZoom=Math.max(1,Math.min(4,1+(map.getZoom()-2)*.5));mapLayersReady=false;map.setStyle(JSON.parse(JSON.stringify(EMPTY_STYLE)),{diff:false});}
         loadEarth(eraKey);gDirty=true;return;
       }
       exitIntro();
       map.jumpTo({center:[gLon,gLat],zoom:Math.max(1.8,Math.min(8,1.5+gZoom*1.2)),pitch:0,bearing:0,padding:noPad});
       mapLayersReady=false;
-      map.setStyle(mode==="esri"?ESRI_STYLE:`https://api.maptiler.com/maps/satellite/style.json?key=${MAPTILER_KEY}`,{diff:false});
+      map.setStyle(mode==="esri"?JSON.parse(JSON.stringify(ESRI_STYLE)):`https://api.maptiler.com/maps/satellite/style.json?key=${MAPTILER_KEY}`,{diff:false});
       map.once("style.load",()=>{geocodeMissing(stations).then(()=>{pushStations();gDirty=true;});});
     }
     $("mapMode").addEventListener("change",e=>setMapMode(e.target.value));
@@ -1155,13 +1158,19 @@ void main(){
     }
     function jetStart(from,to,dur){
       const now=performance.now();
-      jet={from:{lon:from.lon,lat:from.lat},to:{lon:to.lon,lat:to.lat},t0:now,dur:Math.max(300,dur),head:{lon:from.lon,lat:from.lat},trail:jet?jet.trail:[],transit:true,done:false};
+      jet={from:{lon:from.lon,lat:from.lat},to:{lon:to.lon,lat:to.lat},t0:now,dur:Math.max(300,dur),head:{lon:from.lon,lat:from.lat},trail:jet?jet.trail:[],transit:true,done:false,moved:false};
     }
     function jetEnd(){if(jet)jet.transit=false;} // o anel volta a ser o vermelho de "tocando"; a esteira continua sumindo
     function jetStep(now){
       if(!jet)return;
-      if(!jet.done){const k=Math.min(1,(now-jet.t0)/jet.dur),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
-        jet.head=gcInterp(jet.from,jet.to,e);jet.trail.push({lon:jet.head.lon,lat:jet.head.lat,t:now});if(k>=1)jet.done=true;}
+      if(!jet.done){
+        if(mapMode==="simple"){const k=Math.min(1,(now-jet.t0)/jet.dur),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+          jet.head=gcInterp(jet.from,jet.to,e);jet.trail.push({lon:jet.head.lon,lat:jet.head.lat,t:now});if(k>=1)jet.done=true;}
+        else{ // satélite: a ponta acompanha a câmera de verdade, no mesmo voo suave da lista
+          if(map.isMoving()){jet.moved=true;const c=map.getCenter();jet.head={lon:c.lng,lat:c.lat};jet.trail.push({lon:c.lng,lat:c.lat,t:now});}
+          else if(jet.moved||now-jet.t0>700){jet.head={lon:jet.to.lon,lat:jet.to.lat};jet.trail.push({lon:jet.to.lon,lat:jet.to.lat,t:now});jet.done=true;}
+        }
+      }
       while(jet.trail.length&&now-jet.trail[0].t>TRAIL_MS)jet.trail.shift();
       if(!jet.transit&&!jet.trail.length)jet=null;
     }
