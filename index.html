@@ -104,7 +104,7 @@ body.intro #startBtn{left:50%;transform:translateX(-50%);top:auto;bottom:9%;padd
 #loading button{padding:12px 22px;border-radius:10px;border:0;background:linear-gradient(90deg,#06b6d4,#7c3aed);color:#fff;font-weight:700;cursor:pointer}
 .fav-m{cursor:pointer;font-size:26px;line-height:1;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
 .maplibregl-ctrl-group button{width:42px!important;height:42px!important}
-#rnd{font-size:14px!important;font-weight:700;color:#67e8f9!important;border:1px solid #22d3ee!important;border-radius:10px!important;padding:9px 14px!important;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:7px}#rnd .planeIcon{width:19px;height:19px;flex:0 0 19px}
+#rnd{font-size:14px!important;font-weight:700;color:#67e8f9!important;border:1px solid #22d3ee!important;border-radius:10px!important;padding:9px 14px!important;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:7px}#rnd .planeIcon{width:19px;height:19px;flex:0 0 19px;color:#ffd54a}
 #nw{padding:10px 14px;border:1px solid var(--g);border-radius:8px;background:none;color:var(--g);font-weight:700;cursor:pointer}
 .sa #back{flex:0 0 62px;padding:0;display:grid;place-items:center}#back svg{width:30px;height:30px}
 .sb{display:flex;flex-direction:column}.sb[hidden]{display:none}
@@ -221,8 +221,8 @@ body.esri-mode #esriAttr{display:block}
 <div class="verTxt vfloat"></div>
 <div id="loading"><div class="sp" id="ld-sp"></div><b id="ld-t">Carregando estações…</b><small id="ld-s"></small><button id="ld-b" hidden>Tentar novamente</button><div class="verTxt" style="margin-top:14px"></div></div>
 <div id="rot">📱 Gire o aparelho para a posição vertical</div>
-<audio id="jetSound" src="aviao-flyby.mp3" preload="auto"></audio>
-<audio id="audio" preload="none"></audio>
+<audio id="jetSound" src="aviao-flyby.mp3" preload="none"></audio>
+<audio id="audio" preload="none"></audio><audio id="audioNext" preload="none"></audio>
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.17/hls.min.js"></script>
 <script>
@@ -235,7 +235,7 @@ const CATALOG_URL="estacoes.json"; // catálogo único gerado por construtor.htm
 const DIAL_URL="dialtuner_br.json"; // gerado por sync_dialtuner.mjs (opcional)
 const CACHE_VER="5"; // só precisa mudar se você alterar a estrutura dos dados; o dialtuner_br.json novo é detectado sozinho
 const CUSTOM_STATIONS=[]; // rádios fixas, sem filtros: {id,name,city,state,country,cc:"BR",lat,lon,logo,url} // backend próprio: GET /stations → [{id,name,city,state,country,lat,lon,logo,url}]
-const $=id=>document.getElementById(id), audio=$("audio");
+const $=id=>document.getElementById(id);let audio=$("audio"),audioNext=$("audioNext");
 let stations=[], selected=null, interacting=false, lastSel=0, lastAct=0, lastSpin=0, skipRef=false;
 let mapMode="simple",mapLayersReady=false,mapHandlersReady=false;
 const ESRI_STYLE={version:8,projection:{type:"globe"},sources:{esri:{type:"raster",tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,maxzoom:17,attribution:"Esri, Maxar, Earthstar Geographics e a comunidade de usuários GIS"}},layers:[{id:"esri",type:"raster",source:"esri"}]};
@@ -411,15 +411,15 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
       setImg($("lg"),s); paintFav(); skipRef=true; if(order.some(x=>x.id===s.id)||(filterActive&&filtList.some(x=>x.id===s.id)))render(); else{filterActive=false;refresh({lat:s.lat,lng:s.lon});} $("views").scrollTop=0;
       if(deferFly!=="tune")camBefore=mapMode==="simple"?{g:[gLon,gLat,gZoom]}:{center:map.getCenter(),zoom:map.getZoom(),pitch:map.getPitch(),bearing:map.getBearing(),padding:map.getPadding()};
       selAt=Date.now();flySel(s,deferFly==="tune");
-      play(s);
+      play(s,false,innerWidth<=700);
     }
     const SIL="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
     let unlocked=false; // celulares só liberam o áudio após um toque: "destrava" o player no 1º toque
-    const unlock=()=>{if(unlocked)return;unlocked=true;audio.src=SIL;audio.play().catch(()=>{});};
+    const unlock=()=>{if(unlocked)return;unlocked=true;[audio,audioNext].forEach(el=>{el.src=SIL;el.play().then(()=>{el.pause();el.removeAttribute("src");el.load();}).catch(()=>{});});};
     ["touchend","pointerup","click"].forEach(ev=>addEventListener(ev,unlock,true));
     const canCap=typeof audio.captureStream==="function",noCors=new Set();let corsRetry=null;
-    function play(s,retry){
-      let u=s.url; if(location.protocol==="https:"&&u.startsWith("http:"))u=u.replace("http:","https:");curSrc=new URL(u,location.href).href;
+    function play(s,retry,keepCurrent){
+      let u=s.url; if(location.protocol==="https:"&&u.startsWith("http:"))u=u.replace("http:","https:");curSrc=new URL(u,location.href).href;if(keepCurrent&&innerWidth<=700&&!/\.m3u8(\?|$)/i.test(u)){playNextMobile(s,u,retry);return;}
       if(hlsObj){hlsObj.destroy();hlsObj=null;}
       const isHls=/\.m3u8(\?|$)/i.test(u),cors=canCap&&!isHls&&!noCors.has(u),mine=curSrc;
       if(cors)audio.crossOrigin="anonymous";else audio.removeAttribute("crossorigin");
@@ -440,7 +440,13 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
       audio.play().then(()=>$("pl2").textContent=place)
         .catch(e=>{if(cors&&e.name!=="AbortError"&&e.name!=="NotAllowedError"){if(curSrc===mine&&!noCors.has(u)){noCors.add(u);play(s,retry);}return;}if(e.name==="NotSupportedError"&&!hlsObj)return failStation(s);if(e.name!=="AbortError")$("pl2").textContent="Não tocou ("+(e.name||"erro")+"). Toque em ▶ ou tente outra.";});
     }
-    audio.volume=.2; $("vol").oninput=e=>audio.volume=e.target.value;
+    function playNextMobile(s,u,retry){
+      const target=audioNext,old=audio;target.pause();target.removeAttribute("src");target.load();target.removeAttribute("crossorigin");target.src=u;target.volume=old.volume;started=false;
+      const place=[s.city,s.state,s.country].filter(Boolean).join(", ")||"Ao vivo";$("pl2").classList.remove("blink");$("pl2").textContent="Sintonizando…";
+      clearTimeout(watch);watch=setTimeout(()=>{if(!started&&selected&&selected.id===s.id)$("pl2").textContent="Aguardando a próxima rádio…";},9000);
+      target.onplaying=()=>{if(!selected||selected.id!==s.id)return;started=true;clearTimeout(watch);old.pause();audio=target;audioNext=old;audio.onplaying=()=>$("pp").textContent="⏸";audio.onpause=()=>$("pp").textContent="▶";audio.onerror=()=>{if(!selected||!curSrc||audio.src!==curSrc)return;if(corsRetry)return corsRetry();failStation(selected);};$("pp").textContent="⏸";$("pl2").textContent=place;};
+      target.onerror=()=>{if(selected&&selected.id===s.id)$("pl2").textContent="Aguardando a próxima rádio…";};target.play().catch(()=>{});
+    }    audio.volume=.2; $("vol").oninput=e=>audio.volume=e.target.value;
     audio.onplaying=()=>$("pp").textContent="⏸"; audio.onpause=()=>$("pp").textContent="▶";
     audio.onerror=()=>{if(!selected||hlsObj||!curSrc||audio.src!==curSrc)return;if(corsRetry)return corsRetry();failStation(selected);};
     $("pp").onclick=()=>{if(!selected)return;audio.paused?play(selected):audio.pause();};
@@ -480,7 +486,7 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
     }
     const step=d=>{if(!selected||tuning)return;const L=poolFor();if(!L.length)return;let i=L.findIndex(x=>x.id===selected.id);
       tuneFirst(()=>{for(let k=0;k<L.length;k++){i=((i<0?(d>0?-1:L.length):i)+d+L.length)%L.length;if(!dead(L[i]))return L[i];}return null;});};
-    function stopStationPlayback(){++tuneEpoch;tuning=false;clearTimeout(watch);if(hlsObj){hlsObj.destroy();hlsObj=null;}jetSoundStop();started=false;audio.pause();audio.removeAttribute("src");audio.load();}
+    function stopStationPlayback(){++tuneEpoch;tuning=false;clearTimeout(watch);jetSoundStop();started=false;if(innerWidth>700){if(hlsObj){hlsObj.destroy();hlsObj=null;}audio.pause();audio.removeAttribute("src");audio.load();}else{audioNext.pause();audioNext.removeAttribute("src");audioNext.load();}}
     $("rnd").onclick=()=>{
       stopStationPlayback();
       const L=stations;if(!L.length)return;
@@ -952,7 +958,7 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
           c.strokeStyle="rgba(255,255,255,"+(a*.9)+")";c.lineWidth=1.2+4*a*a;c.stroke();
         }
       }
-      if(jet&&jet.transit){const p=gP(jet.head.lon,jet.head.lat,g);if(p[2]>0){serratedRing(c,p[0],p[1],19,18,4,performance.now()/900);const prev=jet.trail.length>1?jet.trail[jet.trail.length-2]:jet.head,q=jet.trail.length>1?gP(prev.lon,prev.lat,g):[p[0],p[1]-1],ang=Math.atan2(p[0]-q[0],q[1]-p[1]);c.save();c.translate(p[0],p[1]);c.rotate(ang);c.fillStyle="#fff";c.strokeStyle="#08223b";c.lineWidth=1.5;c.lineJoin="round";c.beginPath();c.moveTo(0,-15);c.lineTo(3,-4);c.lineTo(13,2);c.lineTo(13,5);c.lineTo(3,3);c.lineTo(2,10);c.lineTo(6,13);c.lineTo(6,15);c.lineTo(0,14);c.lineTo(-6,15);c.lineTo(-6,13);c.lineTo(-2,10);c.lineTo(-3,3);c.lineTo(-13,5);c.lineTo(-13,2);c.lineTo(-3,-4);c.closePath();c.fill();c.stroke();c.restore();}}
+      if(jet&&jet.transit){const p=gP(jet.head.lon,jet.head.lat,g);if(p[2]>0){const prev=jet.trail.length>1?jet.trail[jet.trail.length-2]:jet.head,q=jet.trail.length>1?gP(prev.lon,prev.lat,g):[p[0],p[1]-1],ang=Math.atan2(p[0]-q[0],q[1]-p[1]);c.save();c.translate(p[0],p[1]);c.rotate(ang);c.fillStyle="#ffd54a";c.strokeStyle="#4a3300";c.lineWidth=1.5;c.lineJoin="round";c.beginPath();c.moveTo(0,-15);c.lineTo(3,-4);c.lineTo(13,2);c.lineTo(13,5);c.lineTo(3,3);c.lineTo(2,10);c.lineTo(6,13);c.lineTo(6,15);c.lineTo(0,14);c.lineTo(-6,15);c.lineTo(-6,13);c.lineTo(-2,10);c.lineTo(-3,3);c.lineTo(-13,5);c.lineTo(-13,2);c.lineTo(-3,-4);c.closePath();c.fill();c.stroke();c.restore();}}
       // rádio selecionada (anel pulsante enquanto toca)
       if(selected&&Number.isFinite(selected.lat)&&!(jet&&jet.transit)){const p=gP(selected.lon,selected.lat,g);
         if(p[2]>.02){const k=!audio.paused?.5+.5*Math.sin(Date.now()/420):0;
@@ -1170,10 +1176,11 @@ void main(){
     }
     function jetSoundStop(){const a=$("jetSound");a.pause();try{a.currentTime=0;}catch{}a.volume=0;}
     function jetStart(from,to,dur){
-      const now=performance.now(),a=$("jetSound");
-      jetSoundStop();a.loop=false;a.currentTime=Number.isFinite(a.duration)&&a.duration>0?a.duration*.45:6;
-      const remain=Number.isFinite(a.duration)&&a.duration>a.currentTime?a.duration-a.currentTime:10,flight=Math.max(300,dur,remain*1000);
-      a.playbackRate=1;a.volume=.92;a.play().catch(()=>{});
+      const now=performance.now(),a=$("jetSound");let flight=Math.max(300,dur);
+      jetSoundStop();
+      if(innerWidth>700){a.loop=false;a.currentTime=Number.isFinite(a.duration)&&a.duration>0?a.duration*.45:6;
+        const remain=Number.isFinite(a.duration)&&a.duration>a.currentTime?a.duration-a.currentTime:10;flight=Math.max(flight,remain*1000);
+        a.playbackRate=1;a.volume=.92;a.play().catch(()=>{});}
       jet={from:{lon:from.lon,lat:from.lat},to:{lon:to.lon,lat:to.lat},t0:now,dur:flight,head:{lon:from.lon,lat:from.lat},trail:jet?jet.trail:[],transit:true,done:false,moved:false,arrivalRequested:false};
       return flight;
     }
@@ -1188,7 +1195,7 @@ void main(){
           else if(jet.moved||now-jet.t0>700){jet.head={lon:jet.to.lon,lat:jet.to.lat};jet.trail.push({lon:jet.to.lon,lat:jet.to.lat,t:now});if(now-jet.t0>=jet.dur){jet.done=true;if(jet.arrivalRequested)jet.transit=false;}}
         }
       }
-      if(!jet.done){const left=jet.dur-(now-jet.t0),fade=180;$("jetSound").volume=.92*Math.max(0,Math.min(1,left/fade));}
+      if(!jet.done&&innerWidth>700){const left=jet.dur-(now-jet.t0),fade=180;$("jetSound").volume=.92*Math.max(0,Math.min(1,left/fade));}
       if(jet.done)jetSoundStop();
       while(jet.trail.length&&now-jet.trail[0].t>TRAIL_MS)jet.trail.shift();
       if(!jet.transit&&!jet.trail.length)jet=null;
@@ -1198,7 +1205,7 @@ void main(){
       for(let i=0;i<teeth*2;i++){const a=rot+i*Math.PI/teeth,rr=i%2?r+amp:r;const px=x+rr*Math.cos(a),py=y+rr*Math.sin(a);i?c.lineTo(px,py):c.moveTo(px,py);}
       c.closePath();c.shadowColor="rgba(255,255,255,.9)";c.shadowBlur=8;c.strokeStyle="#fff";c.lineWidth=2;c.lineJoin="miter";c.stroke();c.restore();
     }
-    const JET_SVG='<svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><path d="M23 3c-1.5 0-2.5 1.4-2.5 3v13L5 27v4l15.5-4v9l-5 3v3l7.5-2 7.5 2v-3l-5-3v-9L41 31v-4L25.5 19V6c0-1.6-1-3-2.5-3Z" fill="#fff" stroke="#08223b" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+    const JET_SVG='<svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><path d="M23 3c-1.5 0-2.5 1.4-2.5 3v13L5 27v4l15.5-4v9l-5 3v3l7.5-2 7.5 2v-3l-5-3v-9L41 31v-4L25.5 19V6c0-1.6-1-3-2.5-3Z" fill="#ffd54a" stroke="#4a3300" stroke-width="1.5" stroke-linejoin="round"/></svg>';
     function setRedRing(v){if(v===redShown)return;redShown=v;["ring","dot"].forEach(id=>{try{if(map.getLayer(id))map.setLayoutProperty(id,"visibility",v?"visible":"none");}catch{}});}
     function jetMapFrame(now){ // mesma esteira e anel nos modos de satélite (camadas do MapLibre)
       const src=map.getSource&&map.getSource("trail");
