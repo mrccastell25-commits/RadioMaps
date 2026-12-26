@@ -179,10 +179,19 @@ body.esri-mode #esriAttr{display:block}
 .jetwrap{width:48px;height:48px;pointer-events:none}
 .jetring{width:48px;height:48px;filter:drop-shadow(0 0 5px #fff);animation:jr 3s linear infinite}
 @keyframes jr{to{transform:rotate(360deg)}}
+#stars{position:absolute;inset:0;width:100%;height:100%;z-index:0;background:radial-gradient(ellipse at 50% 46%,#0b1d30 0,#050e1a 50%,#02060d 80%)}
+#staticGlobe{background:none!important}
+#fade{position:fixed;inset:0;z-index:55;background:#000;opacity:0;pointer-events:none;transition:opacity .3s}
+#fade.on{opacity:1}
+#zoomBtn{pointer-events:auto;height:52px;border:0;border-radius:14px;background:linear-gradient(90deg,#06b6d4,#7c3aed);color:#fff;font-size:16px;font-weight:800;letter-spacing:.06em;box-shadow:0 0 16px #22d3ee66;cursor:pointer}
+@media(max-width:700px){body.list #zoomBtn{display:none}}
+.jetring{filter:drop-shadow(0 0 6px #ffd400)}
 </style>
 </head>
 <body>
+<canvas id="stars"></canvas>
 <div id="map"></div>
+<div id="fade"></div>
 <div id="toast"></div><div id="esriAttr">Imagens: Esri, Maxar, Earthstar Geographics e a comunidade GIS</div>
 <div id="staticGlobe" aria-label="Globo terrestre fixo, sem serviços de mapas"><canvas id="globeGL"></canvas><canvas id="globeCanvas"></canvas></div>
 <div id="hero"><b>RADIOMAPS</b><i>SINTONIZE O PLANETA</i></div>
@@ -196,7 +205,7 @@ body.esri-mode #esriAttr{display:block}
  <div id="sm"></div><div class="verTxt vstart"></div>
 </div>
 <button id="startBtn">⌂ INÍCIO</button>
-<div class="top"><select id="mapMode" aria-label="Modo do mapa"><optgroup label="Globo fixo (sem API)"><option value="simple:atual" selected>Globo • Atual</option><option value="simple:antigo">Globo • Antigo</option><option value="simple:jurassico">Globo • Jurássico</option></optgroup><optgroup label="Satélite"><option value="esri">Satélite • Esri (sem chave)</option><option value="satellite">Satélite • MapTiler (chave)</option></optgroup></select><button id="home">Visão global</button><button id="b2">2D</button><button id="b3">3D</button><button id="fs" class="mobonly">Tela cheia</button><button id="pwr" class="mobonly">⏻ Sair</button></div>
+<div class="top"><select id="mapMode" aria-label="Modo do mapa"><optgroup label="Globo fixo (sem API)"><option value="simple:atual" selected>Globo NASA</option><option value="simple:antigo">Globo Antigo</option><option value="simple:jurassico">Globo Jurássico</option></optgroup><optgroup label="Satélite"><option value="esri">Satélite • Esri (sem chave)</option><option value="satellite">Satélite • MapTiler (chave)</option></optgroup></select><button id="home">Local</button><button id="b2">2D</button><button id="b3">3D</button><button id="fs" class="mobonly">Tela cheia</button><button id="pwr" class="mobonly">⏻ Sair</button></div>
 <div id="side">
  <div id="panel">
   <div id="ph"><div class="av" id="av">♪</div><div class="t"><div id="pt">RadioMaps</div><div id="ps">Explore o globo</div></div><div id="clock"></div></div>
@@ -207,9 +216,10 @@ body.esri-mode #esriAttr{display:block}
   </div>
   <nav><button data-t="explore" class="on"><span>◯</span>Explorar</button><button data-t="fav"><span>♡</span>Favoritos</button><button data-t="search"><span>⌕</span>Buscar</button><button id="navClose" aria-label="Fechar a lista"><span>✕</span>Fechar</button></nav>
  </div>
+ <button id="zoomBtn" aria-label="Aproximar ao máximo">🔍 APROXIMAR</button>
  <div id="player">
   <div class="pl"><div class="lg" id="lg">♪</div><div style="min-width:0;flex:1"><div id="pn">Escolha uma estação</div><div id="pl2">Clique num ponto do mapa</div><div id="pcoord" title="Clique para copiar"></div></div><button id="fav" aria-label="Favoritar" style="background:none;border:0;color:var(--tx);font-size:22px;cursor:pointer">♡</button></div>
-  <div class="ctl"><button id="prev" aria-label="Anterior">⏮</button><button id="pp" aria-label="Tocar/Pausar">▶</button><button id="next" aria-label="Próxima">⏭</button><button id="lst" aria-label="Mostrar ou esconder a lista de estações">☰ Lista</button><button id="rnd" aria-label="Sortear uma rádio">🎲 Sortear</button><input id="vol" type="range" min="0" max="1" step="0.01" value="0.2" aria-label="Volume"></div>
+  <div class="ctl"><button id="prev" aria-label="Anterior">⏮</button><button id="pp" aria-label="Tocar/Pausar">▶</button><button id="next" aria-label="Próxima">⏭</button><button id="lst" aria-label="Mostrar ou esconder a lista de estações">☰ Lista</button><button id="rnd" aria-label="Viajar para uma rádio aleatória">✈️ Viajar</button><input id="vol" type="range" min="0" max="1" step="0.01" value="0.2" aria-label="Volume"></div>
  </div>
 </div>
 <div id="off" hidden><div>📻 RadioMaps desligado</div><button id="on">Ligar</button></div>
@@ -225,7 +235,7 @@ body.esri-mode #esriAttr{display:block}
 const MAPTILER_KEY="COLOQUE_SUA_NOVA_CHAVE_MAPTILER_AQUI"; // só é usada no modo Satélite 3D
 const HOME={center:[-51.18,-29.9],zoom:1.8};
 const RADIOMAPS_API="";
-const APP_VERSION="2026.12.24-a"; // muda a cada atualização do app
+const APP_VERSION="2026.12.24-b"; // muda a cada atualização do app
 let catMeta={t:0,n:0};
 const CATALOG_URL="estacoes.json"; // catálogo único gerado por construtor.html
 const DIAL_URL="dialtuner_br.json"; // gerado por sync_dialtuner.mjs (opcional)
@@ -259,6 +269,7 @@ function installMapLayersNow(){
   if(!map.getSource("favs"))map.addSource("favs",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
   if(!map.getLayer("fav-c"))map.addLayer({id:"fav-c",type:"circle",source:"favs",paint:{"circle-radius":["interpolate",["linear"],["zoom"],1,4.5,8,6],"circle-color":"#ff2d3d","circle-stroke-color":"#fff","circle-stroke-width":1.5}});
   if(!map.getSource("trail"))map.addSource("trail",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
+  if(!map.getLayer("trail-glow"))map.addLayer({id:"trail-glow",type:"line",source:"trail",layout:{"line-cap":"round"},paint:{"line-color":"#ffffff","line-opacity":["get","g"],"line-width":["get","gw"],"line-blur":6}});
   if(!map.getLayer("trail"))map.addLayer({id:"trail",type:"line",source:"trail",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#ffffff","line-opacity":["get","a"],"line-width":["get","w"],"line-blur":1}});
   if(!map.getLayer("ring"))map.addLayer({id:"ring",type:"circle",source:"sel",paint:{"circle-radius":20,"circle-color":"rgba(0,0,0,0)","circle-stroke-color":"#ff2d3d","circle-stroke-width":3}});
   if(!map.getLayer("dot"))map.addLayer({id:"dot",type:"circle",source:"sel",paint:{"circle-radius":3.5,"circle-color":"#ff2d3d","circle-stroke-color":"#fff","circle-stroke-width":1.5}});
@@ -400,13 +411,17 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
     /* ===== Seleção: voa até a estação e toca ===== */
     function selectStation(s,deferFly){
       const now=Date.now();if(selected&&selected.id===s.id&&now-lastSel<600)return;lastSel=now; // evita seleção dupla (ponto + coração)
+      const prevSel=selected;
       exitIntro();markHintSeen();if(innerWidth<=700)setList(false);
       selected=s; stopSpin();
       selSet({type:"Point",coordinates:[s.lon,s.lat]});
       $("pn").textContent=s.name; $("pl2").textContent=[s.city,s.state,s.country].filter(Boolean).join(", ")||"—"; $("pcoord").textContent=coordTxt(s);
       setImg($("lg"),s); paintFav(); skipRef=true; if(order.some(x=>x.id===s.id)||(filterActive&&filtList.some(x=>x.id===s.id)))render(); else{filterActive=false;refresh({lat:s.lat,lng:s.lon});} $("views").scrollTop=0;
       if(deferFly!=="tune")camBefore=mapMode==="simple"?{g:[gLon,gLat,gZoom]}:{center:map.getCenter(),zoom:map.getZoom(),pitch:map.getPitch(),bearing:map.getBearing(),padding:map.getPadding()};
-      selAt=Date.now();flySel(s,deferFly==="tune");
+      selAt=Date.now();
+      {const from=(jet&&jet.transit)?{lon:jet.head.lon,lat:jet.head.lat}:(prevSel&&Number.isFinite(prevSel.lat)?{lon:prevSel.lon,lat:prevSel.lat}:viewCenter());
+       const dur=hopDur(from,s,deferFly==="tune");jetStart(from,s,dur);if(mapMode==="simple")_hopDur=dur;} // lista, mapa, sorteio, avançar/voltar: sempre o mesmo voo
+      flySel(s,deferFly==="tune");
       play(s);
     }
     const SIL="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
@@ -459,8 +474,6 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
       try{
         for(let n=0;n<8;n++){
           const r=next();if(!r)break;
-          if(useJet){const from=jet&&jet.transit?{lon:jet.head.lon,lat:jet.head.lat}:(selected&&Number.isFinite(selected.lat)?{lon:selected.lon,lat:selected.lat}:viewCenter());
-            const dur=hopDur(from,r,true);jetStart(from,r,dur);_hopDur=dur;} // a esteira parte da rádio anterior (ou da vista atual)
           selectStation(r,"tune");
           const res=await waitStart(r,9000);
           if(res==="ok")return;
@@ -480,13 +493,19 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
 
     /* ===== Giro do globo ===== */
     function stopSpin(){lastAct=Date.now();}
-    function spinLoop(){if(mapMode!=="simple"&&!selected&&!interacting&&!document.hidden&&Date.now()-lastAct>4000&&!filterActive&&map.getZoom()<4&&!map.isMoving()){lastSpin=Date.now();const c=map.getCenter();map.setCenter([c.lng+.1,c.lat]);}requestAnimationFrame(spinLoop);}
+    function spinLoop(){if(mapMode!=="simple"&&!interacting&&!document.hidden&&!jet&&!tuning&&Date.now()-lastAct>5000&&!map.isMoving()){lastSpin=Date.now();const c=map.getCenter();map.setCenter([c.lng+.1*Math.pow(2,-(map.getZoom()-1.8)*.9),c.lat]);}requestAnimationFrame(spinLoop);}
     map.on("mousedown",()=>interacting=true);map.on("touchstart",()=>interacting=true);
     map.on("mouseup",()=>interacting=false);map.on("touchend",()=>interacting=false);map.on("dragstart",stopSpin);
     map.on("zoomstart",e=>{if(e.originalEvent)lastAct=Date.now();});
     map.on("moveend",()=>{if(mapMode==="simple")return;if(skipRef){skipRef=false;return;}if(filterActive||Date.now()-lastSpin<250||map.isMoving())return;refresh(map.getCenter());});
     
-    $("home").onclick=()=>{filterActive=false;exitIntro();if(mapMode==="simple"){stopSpin();animGlobe(HOME.center[0],clampLat(HOME.center[1]*.6),1,1100);return;}map.easeTo({...HOME,pitch:0,bearing:0,padding:noPad,duration:1000});};
+    $("home").onclick=()=>{
+      filterActive=false;exitIntro();stopSpin();
+      const t=selected&&Number.isFinite(selected.lat)?selected:null; // "Local" = onde a música está tocando
+      if(mapMode==="simple"){if(t)rotateGlobeTo(t,false);else animGlobe(HOME.center[0],clampLat(HOME.center[1]*.6),1,1100);return;}
+      if(t){flySel(t,false);return;}
+      map.easeTo({...HOME,pitch:0,bearing:0,padding:noPad,duration:1000});
+    };
 
     /* ===== Tela inicial (celular): país → estado → cidade ===== */
     const st={cc:"BR",state:"",city:"",other:false}, dn=new Intl.DisplayNames(["pt-BR"],{type:"region"});
@@ -527,7 +546,7 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
       filterActive=true;order=ttl;view={place:{city:st.city,state:st.city?st.state:(st.state||""),country:cn(st.cc),lon:l.reduce((a,x)=>a+x.lon,0)/l.length},here:ttl.map(x=>[0,x]),rest:[]};render();
       const bb=new maplibregl.LngLatBounds([q(lons,lo),q(lats,lo)],[q(lons,hi),q(lats,hi)]);
       moved=true;exitIntro();stopSpin();closeStart();$("sm").textContent="";
-      if(mapMode==="simple"){skipRef=true;focusGlobeBounds(bb);}else{
+      filterJet(bb);if(mapMode==="simple"){skipRef=true;focusGlobeBounds(bb);}else{
       map.jumpTo({pitch:0,bearing:0,padding:noPad});skipRef=true;
       map.fitBounds(bb,{padding:(()=>{const v=viewPad(70);return{top:v.top,left:v.left+30,right:30,bottom:v.bottom+30};})(),maxZoom:st.city?10:(st.state?7:5),duration:2200,essential:true});
       }
@@ -600,7 +619,7 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
     const durOf=n=>[9e5,72e5,864e5][Math.min(n,3)-1]; // 1ª falha: 15 min · 2ª: 2 h · 3ª ou mais: 24 h
     const isBad=id=>{const b=bad[id];if(!b)return false;const o=typeof b==="number"?{t:b,n:3}:b;return Date.now()-o.t<durOf(o.n);};
     function markBad(id){const b=bad[id],n=(b&&typeof b==="object"?b.n:0)+1;bad[id]={t:Date.now(),n};try{localStorage.setItem("radiomaps:bad",JSON.stringify(bad));}catch{}}
-    audio.addEventListener("playing",()=>{started=true;clearTimeout(watch);if(selected)selected._try=0;});
+    audio.addEventListener("playing",()=>{started=true;clearTimeout(watch);if(selected)selected._try=0;jetEnd();});
     function okStream(s){
       const t=Date.parse(s.lastcheckoktime_iso8601||"");if(t&&Date.now()-t>30*864e5)return false; // sem sucesso há mais de 30 dias
       if(Number(s.hls)===1&&!(window.Hls&&Hls.isSupported())&&!document.createElement("audio").canPlayType("application/vnd.apple.mpegurl"))return false;
@@ -617,7 +636,7 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
       clearTimeout(watch);audio.pause();markBad(s.id);markBad(urlKey(s));updRst();
       $("pl2").textContent="Estação fora do ar";$("pl2").classList.add("blink");setTimeout(()=>$("pl2").classList.remove("blink"),4000);
       if(!tuning&&camBefore&&lastAct<=selAt&&Date.now()-selAt<10000){if(camBefore.g)animGlobe(camBefore.g[0],camBefore.g[1],camBefore.g[2],900);else map.easeTo({...camBefore,duration:900});} // não deixa o mapa em um ponto sem rádio
-      selected=null;$("pcoord").textContent="";selSet({type:"FeatureCollection",features:[]});
+      selected=null;$("pcoord").textContent="";selSet({type:"FeatureCollection",features:[]});if(!tuning)jetEnd();
       pushStations();pruneBad();
     }
 
@@ -784,7 +803,7 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
       vv.addEventListener("resize",upd);vv.addEventListener("scroll",upd);upd();}
     const SV='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">';
     const ICON_FS=SV+'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',ICON_EXIT=SV+'<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',ICON_PWR=SV+'<path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>';
-    if(innerWidth<=700){$("home").textContent="Global";}
+    if(innerWidth<=700){$("home").textContent="Local";}
     $("pwr").innerHTML=ICON_PWR;$("pwr").setAttribute("aria-label","Sair");
     if($("fs")){$("fs").innerHTML=ICON_FS;$("fs").setAttribute("aria-label","Tela cheia");}
     setList(false);
@@ -896,13 +915,14 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
     }
     function drawGlobe(){
       const mz=gMaxZoom();if(gZoom>mz)gZoom=mz;
+      drawStars(gLon,gLat,0);
       const g=gGeom(),dpr=Math.min(devicePixelRatio||1,2),W=Math.round(g.w*dpr),H=Math.round(g.h*dpr),c=gctx,useGL=!!(GL&&earthReady),dprGL=Math.min(dpr,Math.sqrt(2.4e6/(g.w*g.h)));
       if(globeCanvas.width!==W||globeCanvas.height!==H){globeCanvas.width=W;globeCanvas.height=H;}
       c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,g.w,g.h);
       c.save();if(useGL)drawEarthGL(g,dprGL);else{c.beginPath();c.arc(g.cx,g.cy,g.r,0,6.2832);
       const og=c.createRadialGradient(g.cx-g.r*.35,g.cy-g.r*.4,g.r*.05,g.cx,g.cy,g.r*1.05);
       og.addColorStop(0,"#2b7da3");og.addColorStop(.6,"#12567f");og.addColorStop(1,"#071c33");
-      c.shadowColor="rgba(56,189,248,.45)";c.shadowBlur=40;c.fillStyle=og;c.fill();c.shadowBlur=0;c.clip();
+      c.shadowColor="rgba(56,189,248,.45)";c.shadowBlur=40+70*beatLevel;c.fillStyle=og;c.fill();c.shadowBlur=0;c.clip();
       c.strokeStyle="rgba(190,235,255,.13)";c.lineWidth=1;
       for(let la=-60;la<=60;la+=30){c.beginPath();let pen=false;for(let lo=-180;lo<=180;lo+=6){const p=gP(lo,la,g);if(p[2]>0){pen?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]);pen=true;}else pen=false;}c.stroke();}
       for(let lo=-180;lo<180;lo+=30){c.beginPath();let pen=false;for(let la=-90;la<=90;la+=6){const p=gP(lo,la,g);if(p[2]>0){pen?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]);pen=true;}else pen=false;}c.stroke();}
@@ -936,8 +956,9 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
           const a=1-(nw-jet.trail[i].t)/TRAIL_MS;if(a<=0)continue;
           const p0=gP(jet.trail[i-1].lon,jet.trail[i-1].lat,g),p1=gP(jet.trail[i].lon,jet.trail[i].lat,g);if(p0[2]<=0||p1[2]<=0)continue;
           c.beginPath();c.moveTo(p0[0],p0[1]);c.lineTo(p1[0],p1[1]);
-          c.strokeStyle="rgba(255,255,255,"+(a*.18)+")";c.lineWidth=3+12*a;c.stroke();
-          c.strokeStyle="rgba(255,255,255,"+(a*.9)+")";c.lineWidth=1.2+4*a*a;c.stroke();
+          c.strokeStyle="rgba(255,255,255,"+(a*.22)+")";c.lineWidth=5+16*a;c.stroke();
+          c.strokeStyle="rgba(255,255,255,"+(a*.55)+")";c.lineWidth=2.4+6*a*a;c.stroke();
+          c.strokeStyle="rgba(255,255,255,"+Math.min(1,a*1.25)+")";c.lineWidth=1.4+3*a*a;c.stroke();
         }
       }
       if(jet&&jet.transit){const p=gP(jet.head.lon,jet.head.lat,g);if(p[2]>0)serratedRing(c,p[0],p[1],19,18,4,performance.now()/900);}
@@ -1010,9 +1031,9 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
     globeCanvas.addEventListener("wheel",e=>{e.preventDefault();stopSpin();hideHint();gInertia=null;gZoomT=Math.max(.8,Math.min(gMaxZoom(),(gZoomT??gZoom)*Math.exp(-e.deltaY*.0015)));},{passive:false});
     addEventListener("resize",()=>{gDirty=true;});
     function globeLoop(){
-      const nowJ=performance.now();jetStep(nowJ);
+      const nowJ=performance.now();jetStep(nowJ);beatTick(nowJ);
       if(mapMode==="simple"){
-        const now=nowJ;if(jet)gDirty=true;
+        const now=nowJ;if(jet||beatLevel>.01)gDirty=true;
         if(gAnim){stepAnim(now);gDirty=true;}
         else{
           if(gInertia){ // desliza no impulso restante e desacelera até parar
@@ -1022,32 +1043,37 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
             if(Math.hypot(gInertia.x,gInertia.y)<.0025){gInertia=null;globeSettled();}
           }
           if(gZoomT!=null){gZoom+=(gZoomT-gZoom)*.2;gDirty=true;if(Math.abs(gZoomT-gZoom)<.003){gZoom=gZoomT;gZoomT=null;}}
-          if(!selected&&gp.size===0&&!gInertia&&gZoomT==null&&!document.hidden&&Date.now()-lastAct>4000&&!filterActive&&gZoom<=1.6){gLon=wrapLon(gLon+.08);gDirty=true;}
+          if(gp.size===0&&!gInertia&&gZoomT==null&&!document.hidden&&!jet&&!tuning&&Date.now()-lastAct>5000){gLon=wrapLon(gLon+.08/Math.max(1,gZoom));gDirty=true;}
         }
         const pulsing=selected&&!audio.paused;
         if((gDirty||pulsing||globeHint)&&now-gLastDraw>=(gDirty?14:45)){gDirty=false;gLastDraw=now;drawGlobe();}
-      }else jetMapFrame(nowJ);
+      }else{jetMapFrame(nowJ);skyPulse(nowJ);starsFrame();}
       requestAnimationFrame(globeLoop);
     }
 
     /* ===== Modo do mapa: globo fixo (padrão, sem API) ou satélite 3D (MapTiler) ===== */
     const curVal=()=>mapMode==="simple"?"simple:"+eraKey:mapMode;
-    function setMapMode(val){
+    function withFade(fn){const f=$("fade");f.classList.add("on");setTimeout(()=>{fn();setTimeout(()=>f.classList.remove("on"),450);},320);} // escurece, troca e clareia
+    function setMapMode(val,instant){
       const [mode,era]=String(val).split(":"),prev=mapMode;
       if(mode==="satellite"&&(!MAPTILER_KEY||MAPTILER_KEY.startsWith("COLOQUE"))){toast("Para o modo MapTiler, coloque sua chave em MAPTILER_KEY no início do arquivo.");$("mapMode").value=curVal();return;}
       mapMode=mode;if(mode==="simple"&&era)eraKey=era;
       try{localStorage.setItem("radiomaps:mode",curVal());}catch{}
-      document.body.classList.toggle("simple-mode",mode==="simple");document.body.classList.toggle("esri-mode",mode==="esri");
-      $("mapMode").value=curVal();$("b2").hidden=$("b3").hidden=mode==="simple";
-      if(mode==="simple"){
-        if(prev!=="simple"){const c=map.getCenter();gLon=c.lng;gLat=clampLat(c.lat);gZoom=Math.max(1,Math.min(4,1+(map.getZoom()-2)*.5));mapLayersReady=false;map.setStyle(JSON.parse(JSON.stringify(EMPTY_STYLE)),{diff:false});}
-        loadEarth(eraKey);gDirty=true;return;
-      }
-      exitIntro();
-      map.jumpTo({center:[gLon,gLat],zoom:Math.max(1.8,Math.min(8,1.5+gZoom*1.2)),pitch:0,bearing:0,padding:noPad});
-      mapLayersReady=false;
-      map.setStyle(mode==="esri"?JSON.parse(JSON.stringify(ESRI_STYLE)):`https://api.maptiler.com/maps/satellite/style.json?key=${MAPTILER_KEY}`,{diff:false});
-      map.once("style.load",()=>{geocodeMissing(stations).then(()=>{pushStations();gDirty=true;});});
+      $("mapMode").value=curVal();
+      const apply=()=>{
+        document.body.classList.toggle("simple-mode",mode==="simple");document.body.classList.toggle("esri-mode",mode==="esri");
+        $("b2").hidden=$("b3").hidden=mode==="simple";starsDirty=true;
+        if(mode==="simple"){
+          if(prev!=="simple"){const c=map.getCenter();gLon=c.lng;gLat=clampLat(c.lat);gZoom=Math.max(1,Math.min(4,1+(map.getZoom()-2)*.5));mapLayersReady=false;map.setStyle(JSON.parse(JSON.stringify(EMPTY_STYLE)),{diff:false});}
+          loadEarth(eraKey);gDirty=true;return; // entre tempos do globo, a troca é uma fusão suave das imagens
+        }
+        exitIntro();
+        map.jumpTo({center:[gLon,gLat],zoom:Math.max(1.8,Math.min(8,1.5+gZoom*1.2)),pitch:0,bearing:0,padding:noPad}); // mesma posição do globo fixo
+        mapLayersReady=false;
+        map.setStyle(mode==="esri"?JSON.parse(JSON.stringify(ESRI_STYLE)):`https://api.maptiler.com/maps/satellite/style.json?key=${MAPTILER_KEY}`,{diff:false});
+        map.once("style.load",()=>{geocodeMissing(stations).then(()=>{pushStations();gDirty=true;});});
+      };
+      if(mode!==prev&&!instant)withFade(apply);else apply();
     }
     $("mapMode").addEventListener("change",e=>setMapMode(e.target.value));
     const canMT=()=>mapMode==="satellite"&&MAPTILER_KEY&&!MAPTILER_KEY.startsWith("COLOQUE");
@@ -1070,14 +1096,15 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
       const VS="#version 300 es\nvoid main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.0-1.0,0.0,1.0);}";
       const FS=`#version 300 es
 precision highp float;
-uniform vec2 uRes;uniform vec3 uG;uniform vec2 uC;uniform vec3 uH;uniform sampler2D uTex;
+uniform vec2 uRes;uniform vec3 uG;uniform vec2 uC;uniform vec3 uH;uniform float uP;uniform float uMix;uniform sampler2D uTex;uniform sampler2D uTex2;
 out vec4 o;const float PI=3.14159265;
 void main(){
   vec2 f=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y);
   vec2 pq=vec2((f.x-uG.x)/uG.z,-(f.y-uG.y)/uG.z);
   float rho=length(pq);
-  if(rho>1.28){o=vec4(0.0);return;}
-  if(rho>1.0){float t=(rho-1.0)/0.28;float a=pow(1.0-t,2.2)*0.55;o=vec4(uH*a,a);return;}
+  float ext=0.28+0.14*uP;
+  if(rho>1.0+ext){o=vec4(0.0);return;}
+  if(rho>1.0){float t=(rho-1.0)/ext;float a=pow(1.0-t,2.2)*(0.55+0.8*uP);o=vec4(mix(uH,vec3(1.0),0.3*uP)*a,a);return;}
   float z=sqrt(1.0-rho*rho),sl=sin(uC.y),cl=cos(uC.y);
   float lat=asin(clamp(pq.y*cl+z*sl,-1.0,1.0));
   float lon=uC.x+atan(pq.x,z*cl-pq.y*sl);
@@ -1086,9 +1113,9 @@ void main(){
   float dA=abs(dFdx(uA))+abs(dFdy(uA)),dB=abs(dFdx(uB))+abs(dFdy(uB));
   vec2 gx,gy;
   if(dA<=dB){gx=vec2(dFdx(uA),dFdx(v));gy=vec2(dFdy(uA),dFdy(v));}else{gx=vec2(dFdx(uB),dFdx(v));gy=vec2(dFdy(uB),dFdy(v));}
-  vec3 col=textureGrad(uTex,vec2(uA,v),gx,gy).rgb;
+  vec3 col=mix(textureGrad(uTex,vec2(uA,v),gx,gy).rgb,textureGrad(uTex2,vec2(uA,v),gx,gy).rgb,uMix);
   col*=0.80+0.28*z;
-  col+=uH*0.45*pow(1.0-z,3.0)*0.9;
+  col+=uH*(0.45+1.0*uP)*pow(1.0-z,3.0)*0.9;
   float aa=clamp((1.0-rho)*uG.z,0.0,1.0);
   o=vec4(col*aa,aa);
 }`;
@@ -1096,7 +1123,7 @@ void main(){
         const sh=(t,src)=>{const x=GL.createShader(t);GL.shaderSource(x,src);GL.compileShader(x);if(!GL.getShaderParameter(x,GL.COMPILE_STATUS))throw new Error(GL.getShaderInfoLog(x));return x;};
         glProg=GL.createProgram();GL.attachShader(glProg,sh(GL.VERTEX_SHADER,VS));GL.attachShader(glProg,sh(GL.FRAGMENT_SHADER,FS));GL.linkProgram(glProg);
         if(!GL.getProgramParameter(glProg,GL.LINK_STATUS))throw new Error(GL.getProgramInfoLog(glProg));
-        glU={res:GL.getUniformLocation(glProg,"uRes"),g:GL.getUniformLocation(glProg,"uG"),c:GL.getUniformLocation(glProg,"uC"),h:GL.getUniformLocation(glProg,"uH"),t:GL.getUniformLocation(glProg,"uTex")};
+        glU={res:GL.getUniformLocation(glProg,"uRes"),g:GL.getUniformLocation(glProg,"uG"),c:GL.getUniformLocation(glProg,"uC"),h:GL.getUniformLocation(glProg,"uH"),p:GL.getUniformLocation(glProg,"uP"),m:GL.getUniformLocation(glProg,"uMix"),t:GL.getUniformLocation(glProg,"uTex"),t2:GL.getUniformLocation(glProg,"uTex2")};
       }catch(e){console.warn("[RadioMaps] WebGL indisponível; usando o globo desenhado:",e);GL=null;}
     }
     /* Imagens dos tempos (você envia ao GitHub): globo-<tempo>-<desktop|celular>.jpg, formato 2:1 (ex.: 4096×2048 e 2048×1024) */
@@ -1105,7 +1132,7 @@ void main(){
       if(era==="atual")f.push(mob?"terra-2k.jpg":"terra.jpg","terra-2k.jpg","terra.jpg");
       return f;
     }
-    function setEarthTexture(img){
+    function setEarthTexture(img,era){
       const max=GL.getParameter(GL.MAX_TEXTURE_SIZE);let src=img;
       if(img.width>max){const cv=document.createElement("canvas");cv.width=max;cv.height=Math.round(img.height*max/img.width);cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);src=cv;}
       const tx=GL.createTexture();GL.bindTexture(GL.TEXTURE_2D,tx);GL.pixelStorei(GL.UNPACK_FLIP_Y_WEBGL,true);
@@ -1113,37 +1140,43 @@ void main(){
       GL.texParameteri(GL.TEXTURE_2D,GL.TEXTURE_MIN_FILTER,GL.LINEAR_MIPMAP_LINEAR);GL.texParameteri(GL.TEXTURE_2D,GL.TEXTURE_MAG_FILTER,GL.LINEAR);
       GL.texParameteri(GL.TEXTURE_2D,GL.TEXTURE_WRAP_S,GL.REPEAT);GL.texParameteri(GL.TEXTURE_2D,GL.TEXTURE_WRAP_T,GL.CLAMP_TO_EDGE);
       const an=GL.getExtension("EXT_texture_filter_anisotropic");if(an)GL.texParameterf(GL.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,GL.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
-      if(glTex)GL.deleteTexture(glTex);glTex=tx;
+      if(!glTex){glTex=tx;curEraLoaded=era;}else{if(glTexB)GL.deleteTexture(glTexB);glTexB=tx;eraFade={t0:performance.now(),dur:1000,to:era};} // troca com fusão suave
     }
     function loadEarth(era){
       if(!GL)return;
-      if(curEraLoaded===era)return;
+      if(eraFade&&eraFade.to===era)return;if(curEraLoaded===era&&!eraFade)return;
       const id=++eraLoading,files=eraFiles(era);
       const next=i=>{
         if(id!==eraLoading)return;
         if(i>=files.length){
-          toast('Imagem do globo "'+era+'" não encontrada. Envie '+files[0]+' para a pasta do site.');
+          toast('Imagem do globo "'+({atual:"NASA",antigo:"Antigo",jurassico:"Jurássico"}[era]||era)+'" não encontrada. Envie '+files[0]+' para a pasta do site.');
           if(curEraLoaded&&curEraLoaded!==era){eraKey=curEraLoaded;$("mapMode").value="simple:"+eraKey;try{localStorage.setItem("radiomaps:mode","simple:"+eraKey);}catch{}}
           return;
         }
         const img=new Image();
-        img.onload=()=>{if(id!==eraLoading)return;try{setEarthTexture(img);curEraLoaded=era;earthReady=true;gDirty=true;}catch(e){console.warn("[RadioMaps] textura:",e);next(i+1);}};
+        img.onload=()=>{if(id!==eraLoading)return;try{setEarthTexture(img,era);earthReady=true;gDirty=true;}catch(e){console.warn("[RadioMaps] textura:",e);next(i+1);}};
         img.onerror=()=>next(i+1);img.src=files[i];
       };
       next(0);
     }
+    let glTexB=null,eraFade=null;
     function drawEarthGL(g,dpr){
       const W=Math.round(g.w*dpr),H=Math.round(g.h*dpr);
       if(glCv.width!==W||glCv.height!==H){glCv.width=W;glCv.height=H;}
+      let mix=0,hA=ERA_HALO[curEraLoaded]||ERA_HALO.atual,hB=hA;
+      if(eraFade){const k=Math.min(1,(performance.now()-eraFade.t0)/eraFade.dur),e=k*k*(3-2*k);mix=e;hB=ERA_HALO[eraFade.to]||hA;
+        if(k>=1){GL.deleteTexture(glTex);glTex=glTexB;glTexB=null;curEraLoaded=eraFade.to;eraFade=null;mix=0;hA=hB=ERA_HALO[curEraLoaded]||hA;}else gDirty=true;}
       GL.viewport(0,0,W,H);GL.clearColor(0,0,0,0);GL.clear(GL.COLOR_BUFFER_BIT);GL.useProgram(glProg);
+      GL.activeTexture(GL.TEXTURE0);GL.bindTexture(GL.TEXTURE_2D,glTex);GL.activeTexture(GL.TEXTURE1);GL.bindTexture(GL.TEXTURE_2D,glTexB||glTex);GL.activeTexture(GL.TEXTURE0);
       GL.uniform2f(glU.res,W,H);GL.uniform3f(glU.g,g.cx*dpr,g.cy*dpr,g.r*dpr);GL.uniform2f(glU.c,gLon*D2R,gLat*D2R);
-      GL.uniform3fv(glU.h,ERA_HALO[curEraLoaded]||ERA_HALO.atual);GL.uniform1i(glU.t,0);
+      GL.uniform3f(glU.h,hA[0]*(1-mix)+hB[0]*mix,hA[1]*(1-mix)+hB[1]*mix,hA[2]*(1-mix)+hB[2]*mix);
+      GL.uniform1f(glU.p,beatLevel);GL.uniform1f(glU.m,mix);GL.uniform1i(glU.t,0);GL.uniform1i(glU.t2,1);
       GL.drawArrays(GL.TRIANGLES,0,3);
     }
     initGL();
     {let saved=null;try{saved=localStorage.getItem("radiomaps:mode");}catch{}
      const ok=["simple:atual","simple:antigo","simple:jurassico","esri","satellite"].includes(saved);
-     if(ok&&saved!=="simple:atual")setMapMode(saved);else loadEarth(eraKey);}
+     if(ok&&saved!=="simple:atual")setMapMode(saved,true);else loadEarth(eraKey);}
     /* ===== Esteira (rastro) e anel branco serrilhado do sorteio ===== */
     let jet=null,_hopDur=0,jetMk=null,jetMapOn=false,redShown=true;
     const TRAIL_MS=2200;
@@ -1158,9 +1191,9 @@ void main(){
     }
     function jetStart(from,to,dur){
       const now=performance.now();
-      jet={from:{lon:from.lon,lat:from.lat},to:{lon:to.lon,lat:to.lat},t0:now,dur:Math.max(300,dur),head:{lon:from.lon,lat:from.lat},trail:jet?jet.trail:[],transit:true,done:false,moved:false};
+      jet={from:{lon:from.lon,lat:from.lat},to:{lon:to.lon,lat:to.lat},t0:now,dur:Math.max(300,dur),head:{lon:from.lon,lat:from.lat},trail:jet?jet.trail:[],transit:true,done:false,moved:false,wantEnd:false};
     }
-    function jetEnd(){if(jet)jet.transit=false;} // o anel volta a ser o vermelho de "tocando"; a esteira continua sumindo
+    function jetEnd(){if(jet){jet.wantEnd=true;if(jet.done)jet.transit=false;}} // o anel só some quando o voo chega ao destino // o anel volta a ser o vermelho de "tocando"; a esteira continua sumindo
     function jetStep(now){
       if(!jet)return;
       if(!jet.done){
@@ -1171,15 +1204,16 @@ void main(){
           else if(jet.moved||now-jet.t0>700){jet.head={lon:jet.to.lon,lat:jet.to.lat};jet.trail.push({lon:jet.to.lon,lat:jet.to.lat,t:now});jet.done=true;}
         }
       }
+      if(jet.done&&jet.wantEnd)jet.transit=false;
       while(jet.trail.length&&now-jet.trail[0].t>TRAIL_MS)jet.trail.shift();
       if(!jet.transit&&!jet.trail.length)jet=null;
     }
     function serratedRing(c,x,y,r,teeth,amp,rot){
       c.save();c.beginPath();
       for(let i=0;i<teeth*2;i++){const a=rot+i*Math.PI/teeth,rr=i%2?r+amp:r;const px=x+rr*Math.cos(a),py=y+rr*Math.sin(a);i?c.lineTo(px,py):c.moveTo(px,py);}
-      c.closePath();c.shadowColor="rgba(255,255,255,.9)";c.shadowBlur=8;c.strokeStyle="#fff";c.lineWidth=2;c.lineJoin="miter";c.stroke();c.restore();
+      c.closePath();c.shadowColor="rgba(255,212,0,.95)";c.shadowBlur=10;c.strokeStyle="#ffd400";c.lineWidth=2.6;c.lineJoin="miter";c.stroke();c.restore();
     }
-    const JET_SVG=(()=>{let d="";const n=18;for(let i=0;i<n*2;i++){const a=i*Math.PI/n,r=i%2?21:17;d+=(i?"L":"M")+(24+r*Math.cos(a)).toFixed(1)+" "+(24+r*Math.sin(a)).toFixed(1);}return'<svg viewBox="0 0 48 48" width="48" height="48"><path d="'+d+'Z" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="miter"/></svg>';})();
+    const JET_SVG=(()=>{let d="";const n=18;for(let i=0;i<n*2;i++){const a=i*Math.PI/n,r=i%2?21:17;d+=(i?"L":"M")+(24+r*Math.cos(a)).toFixed(1)+" "+(24+r*Math.sin(a)).toFixed(1);}return'<svg viewBox="0 0 48 48" width="48" height="48"><path d="'+d+'Z" fill="none" stroke="#ffd400" stroke-width="2.6" stroke-linejoin="miter"/></svg>';})();
     function setRedRing(v){if(v===redShown)return;redShown=v;["ring","dot"].forEach(id=>{try{if(map.getLayer(id))map.setLayoutProperty(id,"visibility",v?"visible":"none");}catch{}});}
     function jetMapFrame(now){ // mesma esteira e anel nos modos de satélite (camadas do MapLibre)
       const src=map.getSource&&map.getSource("trail");
@@ -1187,7 +1221,7 @@ void main(){
       jetMapOn=true;
       if(src){const f=[];for(let i=1;i<jet.trail.length;i++){const a=1-(now-jet.trail[i].t)/TRAIL_MS;if(a<=0)continue;
         const p0=jet.trail[i-1],p1=jet.trail[i];let lo=p1.lon;if(lo-p0.lon>180)lo-=360;else if(p0.lon-lo>180)lo+=360;
-        f.push({type:"Feature",geometry:{type:"LineString",coordinates:[[p0.lon,p0.lat],[lo,p1.lat]]},properties:{a:a*.9,w:1.2+4*a*a}});}
+        f.push({type:"Feature",geometry:{type:"LineString",coordinates:[[p0.lon,p0.lat],[lo,p1.lat]]},properties:{a:Math.min(1,a*1.15),w:1.6+4.5*a*a,g:a*.4,gw:6+14*a}});}
         src.setData({type:"FeatureCollection",features:f});}
       if(jet.transit){
         if(!jetMk){const w=document.createElement("div");w.className="jetwrap";w.innerHTML='<div class="jetring">'+JET_SVG+'</div>';jetMk=new maplibregl.Marker({element:w}).setLngLat([jet.head.lon,jet.head.lat]).addTo(map);}
@@ -1195,6 +1229,74 @@ void main(){
       }else{if(jetMk){jetMk.remove();jetMk=null;}setRedRing(true);}
     }
     /* ===== fim da esteira ===== */
+    /* ===== Estrelas ao fundo (giram junto com a posição do globo) ===== */
+    let starsDirty=true;
+    const starCv=$("stars"),sctx=starCv.getContext("2d");
+    const STARS=(()=>{const a=[];let r=1234567;const rnd=()=>(r=(r*1664525+1013904223)>>>0)/4294967296;
+      for(let i=0;i<900;i++){const u=rnd()*2-1,t=rnd()*6.2832,q=Math.sqrt(1-u*u),k=rnd();a.push({x:q*Math.cos(t),y:q*Math.sin(t),z:u,s:.5+rnd()*rnd()*1.7,b:.35+rnd()*.65,c:k<.15?"#cfe3ff":(k<.27?"#ffe9c2":"#ffffff")});}return a;})();
+    function drawStars(lon,lat,roll){
+      const dpr=Math.min(devicePixelRatio||1,2),w=starCv.clientWidth||innerWidth,h=starCv.clientHeight||innerHeight,W=Math.round(w*dpr),H=Math.round(h*dpr);
+      if(starCv.width!==W||starCv.height!==H){starCv.width=W;starCv.height=H;}
+      const c=sctx;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);
+      const lo=lon*D2R,la=lat*D2R,fx=Math.cos(la)*Math.cos(lo),fy=Math.cos(la)*Math.sin(lo),fz=Math.sin(la),ex=-Math.sin(lo),ey=Math.cos(lo),nx=-Math.sin(la)*Math.cos(lo),ny=-Math.sin(la)*Math.sin(lo),nz=Math.cos(la);
+      const rr=(roll||0)*D2R,cr=Math.cos(rr),sr=Math.sin(rr),F=Math.max(w,h)*.55,cx=w/2,cy=h/2;
+      for(const s of STARS){
+        const z=s.x*fx+s.y*fy+s.z*fz;if(z<-.25)continue;
+        const x=s.x*ex+s.y*ey,y=s.x*nx+s.y*ny+s.z*nz,xr=x*cr-y*sr,yr=x*sr+y*cr,k=F/(z+1.15),px=cx+xr*k,py=cy-yr*k;
+        if(px<-4||px>w+4||py<-4||py>h+4)continue;
+        c.globalAlpha=s.b*Math.min(1,(z+.25)*3);c.fillStyle=s.c;c.fillRect(px,py,s.s,s.s);
+      }
+      c.globalAlpha=1;
+    }
+    function starsFrame(){if(!starsDirty)return;starsDirty=false;try{const c=map.getCenter();drawStars(c.lng,c.lat,-map.getBearing());}catch{}}
+    map.on("move",()=>{starsDirty=true;});addEventListener("resize",()=>{starsDirty=true;});
+
+    /* ===== Luz de contorno que dança com a batida (quando a rádio permite ler o áudio) ===== */
+    let actx=null,an=null,anSrc=null,anBuf=null,anLive=false,anSeen=false,anCheck=0,beatAvg=.15,beatLast=0,beatPulse=0,beatLevel=0,skyLast=0,skyV=-1;
+    function setupAnalyser(){
+      try{
+        const cs=audio.captureStream?audio.captureStream():(audio.mozCaptureStream?audio.mozCaptureStream():null); // não altera o som: só "escuta" uma cópia
+        if(!cs||!cs.getAudioTracks().length){anLive=false;return;}
+        if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();
+        if(actx.state==="suspended")actx.resume();
+        if(!an){an=actx.createAnalyser();an.fftSize=1024;an.smoothingTimeConstant=.55;anBuf=new Uint8Array(an.frequencyBinCount);}
+        if(anSrc){try{anSrc.disconnect();}catch{}}
+        anSrc=actx.createMediaStreamSource(cs);anSrc.connect(an); // não liga ao destino
+        anLive=true;anSeen=false;anCheck=performance.now()+2500;
+      }catch(e){anLive=false;}
+    }
+    audio.addEventListener("playing",setupAnalyser);
+    function beatTick(now){
+      if(!anLive||audio.paused){beatPulse*=.9;beatLevel=beatPulse<.01?0:beatPulse;return;}
+      an.getByteFrequencyData(anBuf);
+      let bass=0,tot=0;for(let i=1;i<=5;i++)bass+=anBuf[i];bass/=5*255;for(let i=1;i<64;i++)tot+=anBuf[i];tot/=63*255;
+      if(bass>.02||tot>.02)anSeen=true;
+      beatAvg+=(bass-beatAvg)*.03;
+      if(bass>beatAvg*1.22+.04&&now-beatLast>170){beatPulse=Math.min(1,.55+(bass-beatAvg)*3);beatLast=now;}
+      beatPulse*=.9;beatLevel=Math.min(1,beatPulse+tot*.35);
+      if(!anSeen&&now>anCheck){anLive=false;beatLevel=0;beatPulse=0;} // rádio sem acesso ao áudio: a borda fica imóvel
+    }
+    function skyPulse(now){ // nos satélites, a atmosfera pulsa junto
+      if(now-skyLast<90)return;skyLast=now;const v=Math.round(beatLevel*20)/20;if(v===skyV)return;skyV=v;
+      try{map.setSky({"sky-color":"#1d4f7a","horizon-color":"rgb("+(111+Math.round(144*v))+","+(183+Math.round(72*v))+",255)","fog-color":"#0b1d33","sky-horizon-blend":.6+.4*v,"horizon-fog-blend":.5,"fog-ground-blend":.2,"atmosphere-blend":["interpolate",["linear"],["zoom"],0,1,5,1,7,0]});}catch{}
+    }
+
+    /* ===== Filtro: o globo parte do Brasil e o rastro sai de lá ===== */
+    function filterJet(bb){
+      const BR={lon:-52,lat:-14},to={lon:(bb.getWest()+bb.getEast())/2,lat:(bb.getSouth()+bb.getNorth())/2};
+      if(mapMode==="simple"){gLon=BR.lon;gLat=clampLat(BR.lat);gAnim=null;gInertia=null;gDirty=true;}
+      else map.jumpTo({center:[BR.lon,BR.lat],pitch:0,bearing:0,padding:noPad});
+      jet=null;jetStart(BR,to,mapMode==="simple"?1600:2200);jet.wantEnd=true;
+    }
+
+    /* ===== Aproximar: vai o mais perto possível do ponto fixado, conforme o modo ===== */
+    $("zoomBtn").onclick=()=>{
+      exitIntro();stopSpin();hideHint();
+      const t=selected&&Number.isFinite(selected.lat)?selected:null;
+      if(mapMode==="simple"){animGlobe(t?t.lon:gLon,t?t.lat:gLat,gMaxZoom(),1500);return;}
+      const cc=map.getCenter(),c=t?[t.lon,t.lat]:[cc.lng,cc.lat];
+      map.flyTo({center:c,zoom:map.getMaxZoom(),pitch:Math.max(map.getPitch(),40),curve:1.6,speed:.8,essential:true,padding:{...noPad,...(innerWidth>700?{left:document.body.classList.contains("list")?420:0}:{bottom:$("side").offsetHeight+16})}});
+    };
     globeLoop();spinLoop();loadStations();
 </script>
 </body>
