@@ -228,7 +228,7 @@ body.esri-mode #esriAttr{display:block}
 const MAPTILER_KEY="COLOQUE_SUA_NOVA_CHAVE_MAPTILER_AQUI"; // só é usada no modo Satélite 3D
 const HOME={center:[-51.18,-29.9],zoom:1.8};
 const RADIOMAPS_API="";
-const APP_VERSION="2026.12.26-e"; // muda a cada atualização do app
+const APP_VERSION="2026.12.26-f"; // muda a cada atualização do app
 let catMeta={t:0,n:0};
 const CATALOG_URL="estacoes.json"; // catálogo único gerado por construtor.html
 const DIAL_URL="dialtuner_br.json"; // gerado por sync_dialtuner.mjs (opcional)
@@ -1084,7 +1084,7 @@ void main(){
   vec2 pq=vec2((f.x-uG.x)/uG.z,-(f.y-uG.y)/uG.z);
   float rho=length(pq);
   if(rho>1.28){o=vec4(0.0);return;}
-  if(rho>1.0){float t=(rho-1.0)/0.28;float a=pow(1.0-t,2.2)*0.55;o=vec4(uH*a,a);return;}
+  if(rho>1.0){float t=(rho-1.0)/0.28;float a=pow(1.0-t,2.2)*0.18;o=vec4(uH*a,a);return;}
   float z=sqrt(1.0-rho*rho),sl=sin(uC.y),cl=cos(uC.y);
   float lat=asin(clamp(pq.y*cl+z*sl,-1.0,1.0));
   float lon=uC.x+atan(pq.x,z*cl-pq.y*sl);
@@ -1209,11 +1209,11 @@ void main(){
 (()=>{
   const aura=$("aura"),cx=aura.getContext("2d"),music=$("bgm");
   const calm=matchMedia("(prefers-reduced-motion: reduce)");
-  let ac=null,an=null,data=null,src=null,key="",tryAt=0,hi=.3,lo=.1,level=0,last=performance.now(),heard=0;
+  let ac=null,an=null,low=null,data=null,src=null,key="",tryAt=0,avg=0,peak=0,level=0,last=performance.now(),heard=0;
   function wake(){ // o navegador só libera a análise depois de um toque
     const AC=window.AudioContext||window.webkitAudioContext;
     if(!AC||!(audio.captureStream||music.captureStream))return;
-    if(!ac){ac=new AC();an=ac.createAnalyser();an.fftSize=1024;an.smoothingTimeConstant=.45;data=new Uint8Array(an.frequencyBinCount);}
+    if(!ac){ac=new AC();an=ac.createAnalyser();an.fftSize=1024;data=new Float32Array(an.fftSize);low=ac.createBiquadFilter();low.type="lowpass";low.frequency.value=150;low.connect(an);}
     if(ac.state!=="running")ac.resume().catch(()=>{});
   }
   ["pointerup","touchend","click","keydown"].forEach(ev=>addEventListener(ev,wake,true));
@@ -1221,7 +1221,7 @@ void main(){
   function connect(el,now){ // "escuta" uma cópia do som; o áudio continua saindo direto pelo player
     const k=el.id+"|"+el.currentSrc;if(k===key||now<tryAt)return;tryAt=now+500;
     if(src){src.disconnect();src=null;}
-    try{const st=el.captureStream();if(!st.getAudioTracks().length)return;src=ac.createMediaStreamSource(st);src.connect(an);key=k;heard=0;}
+    try{const st=el.captureStream();if(!st.getAudioTracks().length)return;src=ac.createMediaStreamSource(st);src.connect(low);key=k;heard=0;}
     catch{key=k;} // rádio sem permissão de análise: fica na batida simulada
   }
   function beat(now,dt){
@@ -1230,13 +1230,14 @@ void main(){
     if(ac&&el.captureStream){
       connect(el,now);
       if(src&&ac.state==="running"){
-        an.getByteFrequencyData(data);
-        let bass=0,all=0;for(let i=1;i<=5;i++)bass+=data[i];for(let i=1;i<200;i++)all+=data[i];
-        if(all>0)heard=now;
+        an.getFloatTimeDomainData(data);
+        let e=0;for(const x of data)e+=x*x;e=Math.sqrt(e/data.length);
+        if(e>1e-5)heard=now;
         if(now-heard<1500){
-          const v=(bass/5*.75+all/199*.25)/255;
-          hi=Math.max(v,hi-.00012*dt);lo=Math.min(v,lo+.00008*dt);
-          return Math.pow(Math.max(0,Math.min(1,(v-lo)/Math.max(.08,hi-lo))),2);
+          const onset=Math.max(0,e-avg);avg+=(e-avg)*Math.min(1,dt/350);
+          peak=Math.max(onset,peak*Math.exp(-dt/3000),avg*.2,1e-4);
+          const hit=onset/peak;
+          return hit>.25?Math.pow(hit,.7):0;
         }
       }
     }
@@ -1270,18 +1271,21 @@ void main(){
     const inside=new Path2D(line);
     if(o.closed){line.closePath();inside.closePath();}
     else{inside.lineTo(o.pts[n-1][0],1e5);inside.lineTo(o.pts[0][0],1e5);inside.closePath();}
-    const t=Math.min(g.R*.6,170)*(soft?.6:.45+.55*a); // o brilho se expande na batida
-    cx.lineJoin="round";cx.globalAlpha=.35+.65*a;
+    const t=Math.min(g.R*.6,170)*(soft?.6:.2+.8*a),OFF=20000; // o brilho incha na batida
+    cx.lineJoin="round";
     const stroke=(w,cor)=>{cx.lineWidth=w;cx.strokeStyle=cor;cx.stroke(line);};
-    for(let k=18;k>0;k--){const f=k/18,cor=f>.65?"124,58,237":f>.4?"59,130,246":f>.15?"34,211,238":"103,232,249"; // degradê suave
-      stroke(2*t*f,`rgba(${cor},${(.035+.3*Math.pow(1-f,3)).toFixed(3)})`);}
+    // a linha é desenhada fora da tela e só a sombra desfocada aparece: degradê liso, sem marcas
+    const glow=(w,blur,cor,alpha)=>{cx.save();cx.globalAlpha=alpha;cx.shadowColor=cor;cx.shadowBlur=blur*dpr;cx.shadowOffsetY=OFF*dpr;cx.translate(0,-OFF);stroke(w,"#000");cx.restore();};
+    const f=.12+.88*a;
+    glow(t*.9,t*1.5,"#7c3aed",f);glow(t*.55,t*.8,"#22d3ee",f);glow(t*.2,t*.35,"#67e8f9",f);
     cx.globalCompositeOperation="destination-out";cx.globalAlpha=1;cx.fill(inside); // nada por cima do planeta
-    cx.globalCompositeOperation="source-over";cx.globalAlpha=.45+.55*a;
-    stroke(5+6*a,"#22d3ee99");stroke(2+2*a,"#e6fdff");cx.globalAlpha=1;
+    cx.globalCompositeOperation="source-over";
+    glow(2+8*a,8+22*a,"#a5f3fc",.3+.7*a);
+    cx.globalAlpha=.25+.75*a;stroke(1.5+4*a,"#e6fdff");cx.globalAlpha=1;
   }
   function frame(now){
     const dt=Math.min(50,now-last);last=now;
-    const v=beat(now,dt);level=v>level?level+(v-level)*.8:level*Math.exp(-dt/130); // sobe de estalo, apaga rápido
+    const v=beat(now,dt);level=v>level?v:level*Math.exp(-dt/150); // sobe de estalo, apaga rápido
     const soft=calm.matches;
     paint(geo(),soft?level*.35:level,soft);
     requestAnimationFrame(frame);
