@@ -770,7 +770,9 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
     function flySel(s,fast){
       if(mapMode==="simple"){rotateGlobeTo(s,fast);return;}
       const hd=_hopDur;_hopDur=0;
-      map.flyTo({center:[s.lon,s.lat],zoom:Math.max(map.getZoom(),10),pitch:40,curve:1.7,duration:hd||undefined,speed:.7,essential:true,padding:{...noPad,...(innerWidth>700?{left:document.body.classList.contains("list")?420:0}:{bottom:$("side").offsetHeight+16})}});
+      const duration=fast?Math.min(4500,Math.max(1800,hd||1800)):1700;
+      const zoom=Math.min(9.5,Math.max(8.5,map.getZoom()));
+      map.flyTo({center:[s.lon,s.lat],zoom,pitch:map.getPitch(),bearing:map.getBearing(),duration,curve:1.4,essential:true,padding:{...noPad,...(innerWidth>700?{left:document.body.classList.contains("list")?420:0}:{bottom:$("side").offsetHeight+16})}});
     }
 
     /* ===== Diagnóstico: stream atual e restauração de rádios removidas ===== */
@@ -1183,7 +1185,7 @@ void main(){
           jet.head=gcInterp(jet.from,jet.to,e);jet.trail.push({lon:jet.head.lon,lat:jet.head.lat,t:now});if(k>=1){jet.done=true;if(jet.arrivalRequested)jet.transit=false;}}
         else{ // satélite: a ponta acompanha a câmera de verdade, no mesmo voo suave da lista
           if(map.isMoving()){jet.moved=true;const c=map.getCenter();jet.head={lon:c.lng,lat:c.lat};jet.trail.push({lon:c.lng,lat:c.lat,t:now});}
-          else if(jet.moved||now-jet.t0>700){jet.head={lon:jet.to.lon,lat:jet.to.lat};jet.trail.push({lon:jet.to.lon,lat:jet.to.lat,t:now});jet.done=true;if(jet.arrivalRequested)jet.transit=false;}
+          else if(jet.moved||now-jet.t0>700){jet.head={lon:jet.to.lon,lat:jet.to.lat};jet.trail.push({lon:jet.to.lon,lat:jet.to.lat,t:now});if(now-jet.t0>=jet.dur){jet.done=true;if(jet.arrivalRequested)jet.transit=false;}}
         }
       }
       if(!jet.done){const left=jet.dur-(now-jet.t0),fade=180;$("jetSound").volume=.92*Math.max(0,Math.min(1,left/fade));}
