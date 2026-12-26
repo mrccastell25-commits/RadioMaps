@@ -936,7 +936,7 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
       c.fillStyle=sh;c.fillRect(g.cx-g.r,g.cy-g.r,g.r*2,g.r*2);}
       // estações: halo + ponto
       if(gBuf.length<stations.length*2)gBuf=new Float32Array(stations.length*2+64);
-      let n=0;const stationStride=innerWidth<=700&&jet&&jet.transit?Math.max(1,Math.ceil(stations.length/900)):1;for(let si=0;si<stations.length;si+=stationStride){const s=stations[si],p=gP(s.lon,s.lat,g);if(p[2]<=.02)continue;gBuf[n++]=p[0];gBuf[n++]=p[1];}
+      let n=0;for(const s of stations){const p=gP(s.lon,s.lat,g);if(p[2]<=.02)continue;gBuf[n++]=p[0];gBuf[n++]=p[1];}
       const sz=1.3+Math.min(gZoom,3)*.5,blob=(r,col)=>{c.fillStyle=col;c.beginPath();for(let i=0;i<n;i+=2){c.moveTo(gBuf[i]+r,gBuf[i+1]);c.arc(gBuf[i],gBuf[i+1],r,0,6.2832);}c.fill();};
       if(useGL)blob(sz*1.9,"rgba(0,22,8,.36)");
       blob(useGL?sz*1.3:sz*1.9,useGL?"rgba(40,255,120,.38)":"rgba(40,255,120,.16)");
@@ -1253,12 +1253,12 @@ void main(){
   let ac=null,an=null,low=null,data=null,src=null,key="",tryAt=0,avg=0,peak=0,level=0,last=performance.now(),heard=0;
   function wake(){ // o navegador só libera a análise depois de um toque
     const AC=window.AudioContext||window.webkitAudioContext;
-    if(!AC||!(audio.captureStream||music.captureStream))return;
+    if(!AC||![audio,audioNext,music].some(el=>typeof el.captureStream==="function"))return;
     if(!ac){ac=new AC();an=ac.createAnalyser();an.fftSize=1024;data=new Float32Array(an.fftSize);low=ac.createBiquadFilter();low.type="lowpass";low.frequency.value=150;low.connect(an);}
     if(ac.state!=="running")ac.resume().catch(()=>{});
   }
   ["pointerup","touchend","click","keydown"].forEach(ev=>addEventListener(ev,wake,true));
-  [audio,music].forEach(el=>["playing","emptied"].forEach(ev=>el.addEventListener(ev,()=>{key="";})));
+  [audio,audioNext,music].forEach(el=>["playing","emptied"].forEach(ev=>el.addEventListener(ev,()=>{key="";})));
   function connect(el,now){ // "escuta" uma cópia do som; o áudio continua saindo direto pelo player
     const k=el.id+"|"+el.currentSrc;if(k===key||now<tryAt)return;tryAt=now+500;
     if(src){src.disconnect();src=null;}
