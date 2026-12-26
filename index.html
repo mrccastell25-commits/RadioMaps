@@ -455,32 +455,34 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
       }
       const cc=selected?selected.cc:(st.cc||"BR");return stations.filter(x=>x.cc===cc).sort(byName);
     };
-    let tuning=false;
-    const waitStart=(r,ms)=>new Promise(res=>{const t0=Date.now(),id=setInterval(()=>{
-      if(selected&&selected.id===r.id&&started){clearInterval(id);res("ok");}
+    let tuning=false,tuneEpoch=0;
+    const waitStart=(r,ms,epoch)=>new Promise(res=>{const t0=Date.now(),id=setInterval(()=>{
+      if(epoch!==tuneEpoch){clearInterval(id);res("abort");}
+      else if(selected&&selected.id===r.id&&started){clearInterval(id);res("ok");}
       else if(selected&&selected.id!==r.id){clearInterval(id);res("abort");}
       else if(!selected){clearInterval(id);res("fail");}
       else if(Date.now()-t0>ms){clearInterval(id);res("timeout");}
     },150);});
-    async function tuneFirst(next,useJet){ // sintoniza sem mover o mapa; só voa quando a rádio realmente toca
-      if(tuning)return;tuning=true;
+    async function tuneFirst(next,useJet){ // cada viagem substitui qualquer sintonia anterior
+      if(tuning)return;const epoch=++tuneEpoch;tuning=true;
       try{
-        for(let n=0;n<8;n++){
+        for(let n=0;n<8&&epoch===tuneEpoch;n++){
           const r=next();if(!r)break;
           if(useJet){const from=jet&&jet.transit?{lon:jet.head.lon,lat:jet.head.lat}:(selected&&Number.isFinite(selected.lat)?{lon:selected.lon,lat:selected.lat}:viewCenter());
-            const dur=jetStart(from,r,hopDur(from,r,true));_hopDur=dur;} // a esteira parte da rádio anterior (ou da vista atual)
+            const dur=jetStart(from,r,hopDur(from,r,true));_hopDur=dur;}
           selectStation(r,"tune");
-          const res=await waitStart(r,9000);
+          const res=await waitStart(r,9000,epoch);
+          if(epoch!==tuneEpoch||res==="abort")return;
           if(res==="ok")return;
-          if(res==="abort")return;
         }
-        $("pl2").textContent="Não encontrei uma rádio no ar agora. Tente de novo.";
-      }finally{jetEnd();tuning=false;}
+        if(epoch===tuneEpoch)$("pl2").textContent="Não encontrei uma rádio no ar agora. Tente de novo.";
+      }finally{if(epoch===tuneEpoch){jetEnd();tuning=false;}}
     }
     const step=d=>{if(!selected||tuning)return;const L=poolFor();if(!L.length)return;let i=L.findIndex(x=>x.id===selected.id);
       tuneFirst(()=>{for(let k=0;k<L.length;k++){i=((i<0?(d>0?-1:L.length):i)+d+L.length)%L.length;if(!dead(L[i]))return L[i];}return null;});};
+    function stopStationPlayback(){++tuneEpoch;tuning=false;clearTimeout(watch);if(hlsObj){hlsObj.destroy();hlsObj=null;}jetSoundStop();started=false;audio.pause();audio.removeAttribute("src");audio.load();}
     $("rnd").onclick=()=>{
-      if(tuning)return;
+      stopStationPlayback();
       const L=stations;if(!L.length)return;
       tuneFirst(()=>{for(let k=0;k<20;k++){const r=L[Math.floor(Math.random()*L.length)];if(!dead(r)&&(!selected||r.id!==selected.id))return r;}return null;},true);
     };
@@ -488,7 +490,7 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
 
     /* ===== Giro do globo ===== */
     function stopSpin(){lastAct=Date.now();}
-    function spinLoop(){if(mapMode!=="simple"&&!selected&&!interacting&&!document.hidden&&Date.now()-lastAct>5000&&!filterActive&&map.getZoom()<4&&!map.isMoving()){lastSpin=Date.now();const c=map.getCenter();map.setCenter([c.lng+.1,c.lat]);}requestAnimationFrame(spinLoop);}
+    function spinLoop(){if(mapMode!=="simple"&&!interacting&&!document.hidden&&Date.now()-lastAct>5000&&!filterActive&&map.getZoom()<4&&!map.isMoving()){lastSpin=Date.now();const c=map.getCenter();map.setCenter([c.lng+.1,c.lat]);}requestAnimationFrame(spinLoop);}
     map.on("mousedown",()=>interacting=true);map.on("touchstart",()=>interacting=true);
     map.on("mouseup",()=>interacting=false);map.on("touchend",()=>interacting=false);map.on("dragstart",stopSpin);
     map.on("zoomstart",e=>{if(e.originalEvent)lastAct=Date.now();});
@@ -1030,7 +1032,7 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
             if(Math.hypot(gInertia.x,gInertia.y)<.0025){gInertia=null;globeSettled();}
           }
           if(gZoomT!=null){gZoom+=(gZoomT-gZoom)*.2;gDirty=true;if(Math.abs(gZoomT-gZoom)<.003){gZoom=gZoomT;gZoomT=null;}}
-          if(!selected&&gp.size===0&&!gInertia&&gZoomT==null&&!document.hidden&&Date.now()-lastAct>5000&&!filterActive&&gZoom<=1.6){gLon=wrapLon(gLon+.08);gDirty=true;}
+          if(gp.size===0&&!gInertia&&gZoomT==null&&!document.hidden&&Date.now()-lastAct>5000&&!filterActive){gLon=wrapLon(gLon+.08);gDirty=true;}
         }
         const pulsing=selected&&!audio.paused;
         if((gDirty||pulsing||globeHint)&&now-gLastDraw>=(gDirty?14:45)){gDirty=false;gLastDraw=now;drawGlobe();}
