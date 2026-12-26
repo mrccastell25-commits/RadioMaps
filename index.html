@@ -228,7 +228,7 @@ body.esri-mode #esriAttr{display:block}
 const MAPTILER_KEY="COLOQUE_SUA_NOVA_CHAVE_MAPTILER_AQUI"; // só é usada no modo Satélite 3D
 const HOME={center:[-51.18,-29.9],zoom:1.8};
 const RADIOMAPS_API="";
-const APP_VERSION="2026.12.26-f"; // muda a cada atualização do app
+const APP_VERSION="2026.12.26-i"; // muda a cada atualização do app
 let catMeta={t:0,n:0};
 const CATALOG_URL="estacoes.json"; // catálogo único gerado por construtor.html
 const DIAL_URL="dialtuner_br.json"; // gerado por sync_dialtuner.mjs (opcional)
@@ -1222,11 +1222,11 @@ void main(){
     const k=el.id+"|"+el.currentSrc;if(k===key||now<tryAt)return;tryAt=now+500;
     if(src){src.disconnect();src=null;}
     try{const st=el.captureStream();if(!st.getAudioTracks().length)return;src=ac.createMediaStreamSource(st);src.connect(low);key=k;heard=0;}
-    catch{key=k;} // rádio sem permissão de análise: fica na batida simulada
+    catch{key=k;} // sem permissão de análise: a borda fica parada
   }
   function beat(now,dt){
     const el=!audio.paused?audio:!music.paused?music:null;
-    if(!el)return 0;
+    if(!el)return null;
     if(ac&&el.captureStream){
       connect(el,now);
       if(src&&ac.state==="running"){
@@ -1241,8 +1241,7 @@ void main(){
         }
       }
     }
-    const t=now/500,n=Math.floor(t); // batida simulada: 120 por minuto, a primeira de cada 4 mais forte
-    return Math.exp(-(t-n)*4.5)*(n%4===0?1:.75);
+    return null; // sem acesso ao som: borda parada, sem aviso
   }
   function geo(){ // onde está o planeta: foco d, raio R e centro (0,cy,cz) em relação à câmera
     if(mapMode==="simple"){const g=gGeom(),b=globeCanvas.getBoundingClientRect(),d=1e6;return{ox:b.left+g.cx,oy:b.top+g.cy,d,R:g.r,cy:0,cz:Math.hypot(d,g.r)};}
@@ -1285,7 +1284,7 @@ void main(){
   }
   function frame(now){
     const dt=Math.min(50,now-last);last=now;
-    const v=beat(now,dt);level=v>level?v:level*Math.exp(-dt/150); // sobe de estalo, apaga rápido
+    const v=beat(now,dt);if(v===null)level=.35;else level=v>level?v:level*Math.exp(-dt/150); // sem som capturado: valor fixo // sobe de estalo, apaga rápido
     const soft=calm.matches;
     paint(geo(),soft?level*.35:level,soft);
     requestAnimationFrame(frame);
