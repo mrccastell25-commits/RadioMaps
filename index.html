@@ -199,7 +199,7 @@ body.esri-mode #esriAttr{display:block}
  <div id="sm"></div><div class="verTxt vstart"></div>
 </div>
 <button id="startBtn">⌂ INÍCIO</button>
-<div class="top"><select id="mapMode" aria-label="Modo do mapa"><optgroup label="Globo fixo (sem API)"><option value="simple:atual" selected>Globo • Atual</option><option value="simple:antigo">Globo • Antigo</option><option value="simple:jurassico">Globo • Jurássico</option></optgroup><optgroup label="Satélite"><option value="esri">Satélite • Esri (sem chave)</option><option value="satellite">Satélite • MapTiler (chave)</option></optgroup></select><button id="home">Visão global</button><button id="b2">2D</button><button id="b3">3D</button><button id="fs" class="mobonly">Tela cheia</button><button id="pwr" class="mobonly">⏻ Sair</button></div>
+<div class="top"><select id="mapMode" aria-label="Modo do mapa"><optgroup label="Globo fixo (sem API)"><option value="simple:atual" selected>Globo • NASA</option><option value="simple:antigo">Globo • Antigo</option><option value="simple:jurassico">Globo • Jurássico</option><option value="simple:politico" title="Imagem: globo-politico-desktop.jpg ou globo-politico-celular.jpg">Globo • Político</option></optgroup><optgroup label="Satélite"><option value="esri">Satélite • Esri (sem chave)</option><option value="satellite">Satélite • MapTiler (chave)</option></optgroup></select><button id="home">Visão global</button><button id="b2">2D</button><button id="b3">3D</button><button id="fs" class="mobonly">Tela cheia</button><button id="pwr" class="mobonly">⏻ Sair</button></div>
 <div id="side">
  <div id="panel">
   <div id="ph"><div class="av" id="av">♪</div><div class="t"><div id="pt">RadioMaps</div><div id="ps">Explore o globo</div></div><div id="clock"></div></div>
@@ -1074,7 +1074,7 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
       return Math.max(1.5,far/r0);
     }
     const glCv=$("globeGL");let GL=null,earthReady=false,glProg=null,glU={},glTex=null,eraKey="atual",curEraLoaded=null,eraLoading=0;
-    const ERA_HALO={atual:[.22,.55,1],antigo:[.86,.66,.36],jurassico:[.95,.55,.25]};
+    const ERA_HALO={atual:[.22,.55,1],antigo:[.86,.66,.36],jurassico:[.95,.55,.25],politico:[.26,.70,1]};
     try{GL=glCv.getContext("webgl2",{alpha:true,premultipliedAlpha:true,antialias:false});}catch{}
     function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),5500);}
     function initGL(){
@@ -1154,7 +1154,7 @@ void main(){
     }
     initGL();
     {let saved=null;try{saved=localStorage.getItem("radiomaps:mode");}catch{}
-     const ok=["simple:atual","simple:antigo","simple:jurassico","esri","satellite"].includes(saved);
+     const ok=["simple:atual","simple:antigo","simple:jurassico","simple:politico","esri","satellite"].includes(saved);
      if(ok&&saved!=="simple:atual")setMapMode(saved);else loadEarth(eraKey);}
     /* ===== Esteira (rastro) e anel branco serrilhado do sorteio ===== */
     let jet=null,_hopDur=0,jetMk=null,jetMapOn=false,redShown=true;
