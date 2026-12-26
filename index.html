@@ -1206,7 +1206,7 @@ void main(){
         src.setData({type:"FeatureCollection",features:f});}
       if(jet.transit){
         if(!jetMk){const w=document.createElement("div");w.className="jetwrap";w.innerHTML='<div class="jetring">'+JET_SVG+'</div>';jetMk=new maplibregl.Marker({element:w}).setLngLat([jet.head.lon,jet.head.lat]).addTo(map);}
-        jetMk.setLngLat([jet.head.lon,jet.head.lat]);if(jet.trail.length>1){const a=jet.trail[jet.trail.length-2],b=jet.head,dl=(b.lon-a.lon)*Math.cos(b.lat*D2R),dp=b.lat-a.lat;jetMk.setRotation(Math.atan2(dl,dp)/D2R);}setRedRing(false);
+        jetMk.setLngLat([jet.head.lon,jet.head.lat]);if(jet.trail.length>1){const a=jet.trail[jet.trail.length-2],b=jet.head,p0=map.project([a.lon,a.lat]),p1=map.project([b.lon,b.lat]);jetMk.setRotation(Math.atan2(p1.x-p0.x,p0.y-p1.y)/D2R);}setRedRing(false);
       }else{if(jetMk){jetMk.remove();jetMk=null;}setRedRing(true);}
     }
     /* ===== fim da esteira ===== */
