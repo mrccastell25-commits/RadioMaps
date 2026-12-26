@@ -1167,15 +1167,15 @@ void main(){
       const now=performance.now();
       jet={from:{lon:from.lon,lat:from.lat},to:{lon:to.lon,lat:to.lat},t0:now,dur:Math.max(300,dur),head:{lon:from.lon,lat:from.lat},trail:jet?jet.trail:[],transit:true,done:false,moved:false};
     }
-    function jetEnd(){if(jet)jet.transit=false;} // o anel volta a ser o vermelho de "tocando"; a esteira continua sumindo
+    function jetEnd(){if(jet){jet.arrivalRequested=true;if(jet.done)jet.transit=false;}} // mantém o avião visível até alcançar o destino
     function jetStep(now){
       if(!jet)return;
       if(!jet.done){
         if(mapMode==="simple"){const k=Math.min(1,(now-jet.t0)/jet.dur),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
-          jet.head=gcInterp(jet.from,jet.to,e);jet.trail.push({lon:jet.head.lon,lat:jet.head.lat,t:now});if(k>=1)jet.done=true;}
+          jet.head=gcInterp(jet.from,jet.to,e);jet.trail.push({lon:jet.head.lon,lat:jet.head.lat,t:now});if(k>=1){jet.done=true;if(jet.arrivalRequested)jet.transit=false;}}
         else{ // satélite: a ponta acompanha a câmera de verdade, no mesmo voo suave da lista
           if(map.isMoving()){jet.moved=true;const c=map.getCenter();jet.head={lon:c.lng,lat:c.lat};jet.trail.push({lon:c.lng,lat:c.lat,t:now});}
-          else if(jet.moved||now-jet.t0>700){jet.head={lon:jet.to.lon,lat:jet.to.lat};jet.trail.push({lon:jet.to.lon,lat:jet.to.lat,t:now});jet.done=true;}
+          else if(jet.moved||now-jet.t0>700){jet.head={lon:jet.to.lon,lat:jet.to.lat};jet.trail.push({lon:jet.to.lon,lat:jet.to.lat,t:now});jet.done=true;if(jet.arrivalRequested)jet.transit=false;}
         }
       }
       while(jet.trail.length&&now-jet.trail[0].t>TRAIL_MS)jet.trail.shift();
