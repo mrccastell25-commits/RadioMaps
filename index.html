@@ -842,7 +842,7 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
     const tabCtx=()=>!$("v-fav").hidden?"fav":(!$("v-search").hidden&&searchRes.length?"search":"explore");
 
     /* ===== Fechar a lista de qualquer aba (inclusive na Busca, onde o player fica escondido) ===== */
-    $("navClose").onclick=()=>{setList(false);document.body.classList.remove("searching");};
+    $("navClose").onclick=()=>{setList(false);document.body.classList.remove("searching");if(flightMode&&document.body.classList.contains("flight-menu-open")){document.body.classList.remove("flight-menu-open");document.body.classList.add("flight-menu-collapsed");const dock=$("flightMenuToggle");dock.textContent="☰ Lista";dock.setAttribute("aria-expanded","false");dock.setAttribute("aria-label","Abrir lista e controles");}};
 
     /* ===== DialTuner: atualiza posição, cidade e logo das rádios que já temos; acrescenta as que faltam ===== */
     async function loadDial(){try{const r=await fetch(DIAL_URL,{cache:"no-cache"});if(!r.ok)return[];const j=await r.json();return Array.isArray(j)?j:(j.stations||[]);}catch{return[];}}
