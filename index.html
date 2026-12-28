@@ -629,7 +629,7 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
     }
     function pushStations(){
       stations=stations.filter(x=>!dead(x));
-      stSet({type:"FeatureCollection",features:stations.map((s,i)=>({type:"Feature",geometry:{type:"Point",coordinates:[s.lon,s.lat]},properties:{i}}))});
+      window.dotsStale=true;stSet({type:"FeatureCollection",features:stations.map((s,i)=>({type:"Feature",geometry:{type:"Point",coordinates:[s.lon,s.lat]},properties:{i}}))});
     }
     function failStation(s){
       if(!selected||selected.id!==s.id||!navigator.onLine)return;
@@ -931,6 +931,44 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
       for(let i=0;i<n;i+=2)dotCtx.drawImage(sp,gBuf[i]-d/2,gBuf[i+1]-d/2,d,d);
       c.save();c.globalAlpha=alpha;c.drawImage(dotLayer,0,0,g.w,g.h);c.restore(); // transparência aplicada uma só vez, como antes
     }
+    // pontos das rádios na placa de vídeo: as posições são enviadas uma vez e o giro é calculado no shader
+    let dotGL=null;
+    function initDotsGL(){
+      const VS=`#version 300 es
+layout(location=0) in vec2 aP;uniform vec2 uRes,uC;uniform vec3 uG;uniform float uSize;
+void main(){
+  float a=aP.x-uC.x,b=aP.y,cb=cos(b),sb=sin(b),ca=cos(a),sl=sin(uC.y),cl=cos(uC.y);
+  vec2 p=uG.xy+vec2(cb*sin(a),-(cl*sb-sl*cb*ca))*uG.z;
+  gl_PointSize=uSize;
+  gl_Position=(sl*sb+cl*cb*ca)>0.02?vec4(p.x/uRes.x*2.0-1.0,1.0-p.y/uRes.y*2.0,0.0,1.0):vec4(2.0,2.0,0.0,1.0);
+}`,FS=`#version 300 es
+precision mediump float;uniform vec4 uColor;uniform bool uRound;out vec4 o;
+void main(){if(uRound&&length(gl_PointCoord-0.5)>0.5)discard;o=vec4(uColor.rgb*uColor.a,uColor.a);}`;
+      const sh=(t,src)=>{const x=GL.createShader(t);GL.shaderSource(x,src);GL.compileShader(x);if(!GL.getShaderParameter(x,GL.COMPILE_STATUS))throw new Error(GL.getShaderInfoLog(x));return x;};
+      const prog=GL.createProgram();GL.attachShader(prog,sh(GL.VERTEX_SHADER,VS));GL.attachShader(prog,sh(GL.FRAGMENT_SHADER,FS));GL.linkProgram(prog);
+      if(!GL.getProgramParameter(prog,GL.LINK_STATUS))throw new Error(GL.getProgramInfoLog(prog));
+      const vao=GL.createVertexArray(),buf=GL.createBuffer();GL.bindVertexArray(vao);GL.bindBuffer(GL.ARRAY_BUFFER,buf);GL.enableVertexAttribArray(0);GL.vertexAttribPointer(0,2,GL.FLOAT,false,0,0);GL.bindVertexArray(null);
+      const u=k=>GL.getUniformLocation(prog,k);
+      dotGL={prog,vao,buf,res:u("uRes"),c:u("uC"),g:u("uG"),size:u("uSize"),color:u("uColor"),round:u("uRound"),list:null,n:0};
+    }
+    function drawDotsGL(g,dpr){
+      if(!dotGL)initDotsGL();
+      const D=dotGL;
+      if(D.list!==stations||window.dotsStale){
+        const a=new Float32Array(stations.length*2);stations.forEach((s,i)=>{a[i*2]=s.lon*D2R;a[i*2+1]=s.lat*D2R;});
+        GL.bindBuffer(GL.ARRAY_BUFFER,D.buf);GL.bufferData(GL.ARRAY_BUFFER,a,GL.STATIC_DRAW);D.list=stations;D.n=stations.length;window.dotsStale=false;
+      }
+      if(!D.n)return;
+      const sz=1.3+Math.min(gZoom,3)*.5;
+      GL.useProgram(D.prog);GL.bindVertexArray(D.vao);
+      GL.uniform2f(D.res,glCv.width,glCv.height);GL.uniform2f(D.c,gLon*D2R,gLat*D2R);GL.uniform3f(D.g,g.cx*dpr,g.cy*dpr,g.r*dpr);
+      GL.enable(GL.BLEND);GL.blendFunc(GL.ONE,GL.ONE_MINUS_SRC_ALPHA);GL.enable(GL.STENCIL_TEST);
+      // o stencil faz cada pixel receber a cor uma única vez: áreas cheias não saturam
+      const layer=(size,r,gr,b,al,round)=>{GL.clear(GL.STENCIL_BUFFER_BIT);GL.stencilFunc(GL.NOTEQUAL,1,255);GL.stencilOp(GL.KEEP,GL.KEEP,GL.REPLACE);
+        GL.uniform1f(D.size,size*dpr);GL.uniform4f(D.color,r/255,gr/255,b/255,al);GL.uniform1i(D.round,round);GL.drawArrays(GL.POINTS,0,D.n);};
+      layer(sz*3.8,0,22,8,.36,1);layer(sz*2.6,40,255,120,.38,1);layer(sz*1.2,196,255,217,1,0);
+      GL.disable(GL.STENCIL_TEST);GL.disable(GL.BLEND);GL.bindVertexArray(null);
+    }
     function drawGlobe(){
       const mz=gMaxZoom();if(gZoom>mz)gZoom=mz;
       const g=gGeom(),dpr=Math.min(devicePixelRatio||1,innerWidth<=700?1.25:2),W=Math.round(g.w*dpr),H=Math.round(g.h*dpr),c=gctx,useGL=!!(GL&&earthReady),dprGL=Math.min(dpr,Math.sqrt(2.4e6/(g.w*g.h)));
@@ -955,6 +993,7 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
       c.fillStyle=sh;c.fillRect(g.cx-g.r,g.cy-g.r,g.r*2,g.r*2);}
       // estações: halo + ponto
       if(gBuf.length<stations.length*2)gBuf=new Float32Array(stations.length*2+64);
+      if(useGL)drawDotsGL(g,dprGL);else{
       // um ponto por célula de ~1px: rádios empilhadas não são redesenhadas
       let n=0;const seen=new Set();
       for(const s of stations){const p=gP(s.lon,s.lat,g);if(p[2]<=.02)continue;const k=Math.round(p[0])*100000+Math.round(p[1]);if(seen.has(k))continue;seen.add(k);gBuf[n++]=p[0];gBuf[n++]=p[1];}
@@ -962,6 +1001,7 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
       if(useGL)drawDots(c,g,dpr,n,sz*1.9,"rgb(0,22,8)",.36);
       drawDots(c,g,dpr,n,useGL?sz*1.3:sz*1.9,"rgb(40,255,120)",useGL?.38:.16);
       c.fillStyle="#c4ffd9";for(let i=0;i<n;i+=2)c.fillRect(gBuf[i]-sz*.6,gBuf[i+1]-sz*.6,sz*1.2,sz*1.2);
+      }
       c.restore();
       if(!useGL){c.beginPath();c.arc(g.cx,g.cy,g.r,0,6.2832);c.strokeStyle="rgba(140,215,255,.35)";c.lineWidth=1.5;c.stroke();}
       // favoritas
@@ -1065,7 +1105,7 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
           if(!flightMode&&gp.size===0&&!gInertia&&gZoomT==null&&!document.hidden&&Date.now()-lastAct>5000&&!filterActive){gLon=wrapLon(gLon+.0048*frameDt);gDirty=true;}
         }
         const pulsing=selected&&!audio.paused;
-        if((gDirty||pulsing||globeHint)&&now-gLastDraw>=(gDirty?(innerWidth<=700?22:14):45)){gDirty=false;gLastDraw=now;drawGlobe();}
+        if((gDirty||pulsing||globeHint)&&now-gLastDraw>=(gDirty?(GL&&earthReady?0:innerWidth<=700?22:14):45)){gDirty=false;gLastDraw=now;drawGlobe();}
       }else jetMapFrame(nowJ);
       requestAnimationFrame(globeLoop);
     }
@@ -1112,7 +1152,7 @@ function positionFlightHorizonDesktop(){if(!flightMode||document.body.classList.
     }
     const glCv=$("globeGL");let GL=null,earthReady=false,glProg=null,glU={},glTex=null,eraKey="atual",curEraLoaded=null,eraLoading=0;
     const ERA_HALO={atual:[.22,.55,1],antigo:[.86,.66,.36],jurassico:[.95,.55,.25],politico:[.26,.70,1]};
-    try{GL=glCv.getContext("webgl2",{alpha:true,premultipliedAlpha:true,antialias:false});}catch{}
+    try{GL=glCv.getContext("webgl2",{alpha:true,premultipliedAlpha:true,antialias:false,stencil:true});}catch{}
     function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),5500);}
     function initGL(){
       if(!GL)return;
