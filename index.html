@@ -917,6 +917,20 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
       const a=(lon-gLon)*D2R,b=lat*D2R,cb=Math.cos(b),sb=Math.sin(b),ca=Math.cos(a);
       return[g.cx+cb*Math.sin(a)*g.r,g.cy-(g.cl*sb-g.sl*cb*ca)*g.r,g.sl*sb+g.cl*cb*ca];
     }
+    // halo das rádios: desenha o círculo uma vez e só o copia (bem mais leve que um caminho gigante)
+    const dotLayer=document.createElement("canvas"),dotCtx=dotLayer.getContext("2d"),dotSprites={};
+    function dotSprite(color){
+      let sp=dotSprites[color];
+      if(!sp){sp=dotSprites[color]=document.createElement("canvas");sp.width=sp.height=32;const x=sp.getContext("2d");x.fillStyle=color;x.beginPath();x.arc(16,16,15,0,6.2832);x.fill();}
+      return sp;
+    }
+    function drawDots(c,g,dpr,n,r,color,alpha){
+      if(dotLayer.width!==globeCanvas.width||dotLayer.height!==globeCanvas.height){dotLayer.width=globeCanvas.width;dotLayer.height=globeCanvas.height;}
+      dotCtx.setTransform(1,0,0,1,0,0);dotCtx.clearRect(0,0,dotLayer.width,dotLayer.height);dotCtx.setTransform(dpr,0,0,dpr,0,0);
+      const sp=dotSprite(color),d=r*2*16/15;
+      for(let i=0;i<n;i+=2)dotCtx.drawImage(sp,gBuf[i]-d/2,gBuf[i+1]-d/2,d,d);
+      c.save();c.globalAlpha=alpha;c.drawImage(dotLayer,0,0,g.w,g.h);c.restore(); // transparência aplicada uma só vez, como antes
+    }
     function drawGlobe(){
       const mz=gMaxZoom();if(gZoom>mz)gZoom=mz;
       const g=gGeom(),dpr=Math.min(devicePixelRatio||1,innerWidth<=700?1.25:2),W=Math.round(g.w*dpr),H=Math.round(g.h*dpr),c=gctx,useGL=!!(GL&&earthReady),dprGL=Math.min(dpr,Math.sqrt(2.4e6/(g.w*g.h)));
@@ -941,10 +955,12 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
       c.fillStyle=sh;c.fillRect(g.cx-g.r,g.cy-g.r,g.r*2,g.r*2);}
       // estações: halo + ponto
       if(gBuf.length<stations.length*2)gBuf=new Float32Array(stations.length*2+64);
-      let n=0;for(const s of stations){const p=gP(s.lon,s.lat,g);if(p[2]<=.02)continue;gBuf[n++]=p[0];gBuf[n++]=p[1];}
-      const sz=1.3+Math.min(gZoom,3)*.5,blob=(r,col)=>{c.fillStyle=col;c.beginPath();for(let i=0;i<n;i+=2){c.moveTo(gBuf[i]+r,gBuf[i+1]);c.arc(gBuf[i],gBuf[i+1],r,0,6.2832);}c.fill();};
-      if(useGL)blob(sz*1.9,"rgba(0,22,8,.36)");
-      blob(useGL?sz*1.3:sz*1.9,useGL?"rgba(40,255,120,.38)":"rgba(40,255,120,.16)");
+      // um ponto por célula de ~1px: rádios empilhadas não são redesenhadas
+      let n=0;const seen=new Set();
+      for(const s of stations){const p=gP(s.lon,s.lat,g);if(p[2]<=.02)continue;const k=Math.round(p[0])*100000+Math.round(p[1]);if(seen.has(k))continue;seen.add(k);gBuf[n++]=p[0];gBuf[n++]=p[1];}
+      const sz=1.3+Math.min(gZoom,3)*.5;
+      if(useGL)drawDots(c,g,dpr,n,sz*1.9,"rgb(0,22,8)",.36);
+      drawDots(c,g,dpr,n,useGL?sz*1.3:sz*1.9,"rgb(40,255,120)",useGL?.38:.16);
       c.fillStyle="#c4ffd9";for(let i=0;i<n;i+=2)c.fillRect(gBuf[i]-sz*.6,gBuf[i+1]-sz*.6,sz*1.2,sz*1.2);
       c.restore();
       if(!useGL){c.beginPath();c.arc(g.cx,g.cy,g.r,0,6.2832);c.strokeStyle="rgba(140,215,255,.35)";c.lineWidth=1.5;c.stroke();}
@@ -1032,8 +1048,9 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
     globeCanvas.addEventListener("pointerup",gUp);globeCanvas.addEventListener("pointercancel",gUp);
     globeCanvas.addEventListener("wheel",e=>{e.preventDefault();stopSpin();hideHint();gInertia=null;gZoomT=Math.max(.8,Math.min(gMaxZoom(),(gZoomT??gZoom)*Math.exp(-e.deltaY*.0015)));},{passive:false});
     addEventListener("resize",()=>{gDirty=true;});
+    let gPrevFrame=performance.now();
     function globeLoop(){
-      const nowJ=performance.now();jetStep(nowJ);
+      const nowJ=performance.now(),frameDt=Math.min(50,nowJ-gPrevFrame);gPrevFrame=nowJ;jetStep(nowJ);
       if(mapMode==="simple"){
         const now=nowJ;if(jet)gDirty=true;
         if(gAnim){stepAnim(now);gDirty=true;}
@@ -1045,7 +1062,7 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
             if(Math.hypot(gInertia.x,gInertia.y)<.0025){gInertia=null;globeSettled();}
           }
           if(gZoomT!=null){gZoom+=(gZoomT-gZoom)*.2;gDirty=true;if(Math.abs(gZoomT-gZoom)<.003){gZoom=gZoomT;gZoomT=null;}}
-          if(!flightMode&&gp.size===0&&!gInertia&&gZoomT==null&&!document.hidden&&Date.now()-lastAct>5000&&!filterActive){gLon=wrapLon(gLon+.08);gDirty=true;}
+          if(!flightMode&&gp.size===0&&!gInertia&&gZoomT==null&&!document.hidden&&Date.now()-lastAct>5000&&!filterActive){gLon=wrapLon(gLon+.0048*frameDt);gDirty=true;}
         }
         const pulsing=selected&&!audio.paused;
         if((gDirty||pulsing||globeHint)&&now-gLastDraw>=(gDirty?(innerWidth<=700?22:14):45)){gDirty=false;gLastDraw=now;drawGlobe();}
