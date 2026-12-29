@@ -1536,7 +1536,7 @@ const state={bank:0};
 async function load(){
   const [three,{GLTFLoader},{MeshoptDecoder}]=await Promise.all([import(CDN+"+esm"),import(CDN+"examples/jsm/loaders/GLTFLoader.js/+esm"),import(CDN+"examples/jsm/libs/meshopt_decoder.module.js/+esm")]);
   T=three;
-  const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync("aviao-737.glb");
+  const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync("aviao-a380.glb");
   const model=gltf.scene;model.updateMatrixWorld(true);
   const box=new T.Box3().setFromObject(model),size=box.getSize(new T.Vector3()),mid=box.getCenter(new T.Vector3());
   // a cauda é o ponto mais alto: o nariz fica do lado oposto
@@ -1560,10 +1560,19 @@ function resize(){
   cam.fov=Math.max(40,2*Math.atan(Math.tan(27.5*RAD)/cam.aspect)/RAD);cam.updateProjectionMatrix();
 }
 function newShot(){
-  // mesmo lado sempre (sem efeito espelho), alternando: lateral distante / diagonal de perto
-  dir=-dir;const close=dir>0; // dir começa em 1: a 1ª passagem é a lateral
-  const dist=close?DIST*.55:DIST,h=(close?55:90)*RAD,t=Math.tan(cam.fov/2*RAD),half=dist*t*cam.aspect;
-  shot={x:-(half+SIZE*(close?.3:.6)),z:-dist,h,h0:close?55:90,y:dist*t*(close?.35:.5),age:0,map:false};
+  // alterna: lateral distante / câmera que acompanha o avião por baixo, à frente e à esquerda
+  dir=-dir;const track=dir>0; // dir começa em 1: a 1ª passagem é a lateral
+  const t=Math.tan(cam.fov/2*RAD),half=DIST*t*cam.aspect;
+  shot={track,x:-(half+SIZE*.6),z:-DIST,h:Math.PI/2,h0:track?-135:90,y:DIST*t*.5,age:0,map:false};
+  cam.position.set(0,0,0);cam.rotation.set(0,0,0);
+  if(track)cam.setViewOffset(innerWidth,innerHeight,0,Math.round(innerHeight*.18),innerWidth,innerHeight);else cam.clearViewOffset();
+}
+function follow(){
+  // ângulo em relação ao nariz (graus): gira devagar para dar sensação de passagem
+  const az=(32+shot.age*3)*RAD,el=-22*RAD,t=Math.tan(cam.fov/2*RAD)*cam.aspect;
+  const d=SIZE*.5/(.78*t),a=shot.h-az;
+  cam.position.set(plane.position.x+Math.sin(a)*Math.cos(el)*d,plane.position.y+Math.sin(el)*d,plane.position.z-Math.cos(a)*Math.cos(el)*d);
+  cam.lookAt(plane.position);
 }
 function draw(now){
   if(!on)return;raf=requestAnimationFrame(draw);
@@ -1572,7 +1581,9 @@ function draw(now){
   shot.x+=Math.sin(shot.h)*SPEED*dt;shot.z-=Math.cos(shot.h)*SPEED*dt;shot.age+=dt;
   plane.position.set(shot.x,shot.y,shot.z);
   plane.rotation.set(4*RAD,-shot.h,-state.bank*.6*RAD);
+  if(shot.track)follow();
   renderer.render(scene,cam);
+  if(shot.track){if(shot.age>10)newShot();return;}
   const n=plane.position.clone().project(cam);
   if(shot.age>30||shot.z>-50||shot.z<-900||(shot.age>3&&Math.abs(n.x)>1.3))newShot();
 }
@@ -1630,6 +1641,7 @@ window.chase={stop,pose,lock,frame(map,pos,bearing,bank){
   // o mapa fica parado durante cada passagem, como um observador no chão
   if(!shot.map){shot.map=true;map.jumpTo({center:[pos.lon,pos.lat],zoom:9.2,pitch:75,bearing:(bearing-shot.h0+360)%360,padding:{top:Math.round(innerHeight*.45),bottom:0,left:0,right:0}});shot.view={center:map.getCenter(),zoom:map.getZoom(),pitch:map.getPitch(),bearing:map.getBearing()};}
   else{
+    if(shot.track){const k=.0022,c=shot.view.center,a=bearing*RAD;shot.view.center={lng:c.lng+Math.sin(a)*k/Math.max(.2,Math.cos(c.lat*RAD)),lat:Math.max(-85,Math.min(85,c.lat+Math.cos(a)*k))};}
     // se qualquer outra ação mover o mapa, volta ao enquadramento da passagem
     const a=shot.view,c=map.getCenter();
     if(Math.abs(c.lng-a.center.lng)+Math.abs(c.lat-a.center.lat)>1e-6||Math.abs(map.getZoom()-a.zoom)+Math.abs(map.getBearing()-a.bearing)+Math.abs(map.getPitch()-a.pitch)>.01)map.jumpTo(a);
