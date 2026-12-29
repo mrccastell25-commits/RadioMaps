@@ -251,7 +251,17 @@ map.on("error",e=>{console.error(e.error||e);const m=String((e.error&&e.error.me
 let intro=true; document.body.classList.add("intro");
 const noPad={top:0,bottom:0,left:0,right:0};
 const exitIntro=()=>{if(!intro)return;intro=false;document.body.classList.remove("intro");scheduleHint();if(!bgm.paused)fadeTo(bgm,0,800,()=>bgm.pause());};
-const introView=c=>{ // desktop: globo grande e inclinado (como o botão 3D); celular: metade de cima
+function phoneCy(h){ // abertura: meio do espaço entre o título e o botão Início
+  if(!intro)return h*.40;
+  const a=document.getElementById("hero").getBoundingClientRect(),b=document.getElementById("startBtn").getBoundingClientRect();
+  return a.height&&b.height?(a.bottom+b.top)/2:h*.515;
+}
+function phoneView(c){ // satélite com o mesmo tamanho e posição do globo fixo
+  const el=document.getElementById("map"),w=el.clientWidth||innerWidth,h=el.clientHeight||innerHeight;
+  const r=Math.min(w*.46,h*.32,430),d=1.5*h,R=(r*r+r*Math.hypot(r,d))/d,lat=Array.isArray(c)?c[1]:c.lat,off=Math.round(2*phoneCy(h)-h);
+  return{center:c,zoom:Math.log2(R*Math.cos(lat*Math.PI/180)/81.49),pitch:0,bearing:0,padding:{top:Math.max(0,off),bottom:Math.max(0,-off),left:0,right:0}};
+}
+const introView=c=>{if(innerWidth<=700)return phoneView(c); // desktop: globo grande e inclinado (como o botão 3D); celular: metade de cima
   const D=innerWidth>700,R=D?Math.max(Math.min(innerWidth*.62,innerHeight*.8),innerWidth*.44):Math.min(innerWidth*1.05,innerHeight*.55),z0=Math.log2(R/81.5);
   return{center:c,zoom:D?Math.max(1.6,z0-.15):Math.max(.9,z0),pitch:D?62:0,bearing:0,padding:D?{top:0,bottom:0,left:0,right:0}:{top:innerHeight*.6,bottom:0,left:0,right:0}};};
 map.jumpTo(introView([HOME.center[0],HOME.center[1]*(innerWidth>700?.6:.3)]));
@@ -606,7 +616,7 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
           const c=new AbortController(),t=setTimeout(()=>c.abort(),3500);
           const d=await(await fetch(u,{signal:c.signal})).json();clearTimeout(t);
           const ll=f(d);
-          if(ll&&Number.isFinite(ll[0])&&Number.isFinite(ll[1])){if(userPos)return;HOME.center=ll;if(intro&&!moved){map.setCenter([ll[0],ll[1]*(innerWidth>700?.6:.3)]);setGlobeCenter(ll[0],ll[1]*.6);}else if(!selected&&!moved)map.easeTo({center:ll,zoom:HOME.zoom,duration:1500});return;}
+          if(ll&&Number.isFinite(ll[0])&&Number.isFinite(ll[1])){if(userPos)return;HOME.center=ll;if(intro&&!moved){map.setCenter([ll[0],ll[1]*(innerWidth>700?.6:.3)]);setGlobeCenter(ll[0],ll[1]*.6);}else if(!selected&&!moved)map.easeTo(innerWidth<=700?{...phoneView(ll),duration:1500}:{center:ll,zoom:HOME.zoom,duration:1500});return;}
         }catch{}
       }
     })();
@@ -911,7 +921,7 @@ map.on("idle",()=>{if(needLayers())installMapLayers();}); // o catálogo de rád
     function gGeom(){
       const w=globeCanvas.clientWidth||innerWidth,h=globeCanvas.clientHeight||innerHeight,mob=w<=700;
       const r=Math.min(w*(mob?.46:.34),h*(mob?.32:.40),430)*gZoom;
-      const cx=w/2+(!mob&&document.body.classList.contains("list")?200:0),cy=h*(mob?.40:.48);
+      const cx=w/2+(!mob&&document.body.classList.contains("list")?200:0),cy=mob?phoneCy(h):h*.48;
       return{w,h,r,cx,cy,sl:Math.sin(gLat*D2R),cl:Math.cos(gLat*D2R)};
     }
     function gP(lon,lat,g){
@@ -1124,8 +1134,9 @@ void main(){if(uRound&&length(gl_PointCoord-0.5)>0.5)discard;o=vec4(uColor.rgb*u
         if(prev!=="simple"){const c=map.getCenter();gLon=c.lng;gLat=clampLat(c.lat);gZoom=Math.max(1,Math.min(4,1+(map.getZoom()-2)*.5));mapLayersReady=false;map.setStyle(JSON.parse(JSON.stringify(EMPTY_STYLE)),{diff:false});}
         loadEarth(eraKey);gDirty=true;return;
       }
-      exitIntro();
+      if(innerWidth<=700)map.jumpTo(phoneView([gLon,gLat]));else{exitIntro();
       map.jumpTo({center:[gLon,gLat],zoom:Math.max(1.8,Math.min(8,1.5+gZoom*1.2)),pitch:0,bearing:0,padding:noPad});
+      }
       mapLayersReady=false;
       map.setStyle(mode==="esri"?JSON.parse(JSON.stringify(ESRI_STYLE)):`https://api.maptiler.com/maps/satellite/style.json?key=${MAPTILER_KEY}`,{diff:false});
       map.once("style.load",()=>{geocodeMissing(stations).then(()=>{pushStations();gDirty=true;});});
