@@ -1499,6 +1499,7 @@ void main(){
 <style>
 #chaseToggle{display:none;position:fixed;z-index:9;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);padding:9px 16px;border:1px solid #ffffff28;border-radius:20px;background:#111c;color:#e8f5ff;font-size:13px;cursor:pointer;white-space:nowrap}
 body.flight-mode:not(.cockpit-mode) #chaseToggle{display:block}
+@media (max-width:700px),(pointer:coarse) and (max-height:600px){#chaseToggle{top:calc(166px + env(safe-area-inset-top,0px));bottom:auto;left:12px;transform:none;padding:7px 10px;font-size:11px}}
 #chaseView{display:none;position:fixed;inset:0;z-index:4;pointer-events:none;background:linear-gradient(#5f93c8 0,#b9d4ea99 28%,#b9d4ea00 40%)}
 #chaseView canvas{width:100%;height:100%;display:block}
 body.chase-mode #chaseView{display:block}
@@ -1517,6 +1518,8 @@ const CDN="https://cdn.jsdelivr.net/npm/three@0.170.0/",RAD=Math.PI/180;
 // ajustes da câmera
 const DIST=140,SPEED=35,SIZE=32;
 const view=document.getElementById("chaseView"),btn=document.getElementById("chaseToggle");
+const small=matchMedia("(max-width:700px),(pointer:coarse) and (max-height:600px)");
+const offText=()=>small.matches?"Observador":"Câmera do observador";
 let T,renderer,scene,cam,plane,loading,on=false,shot=null,dir=1,raf=0,last=0;
 const state={bank:0};
 async function load(){
@@ -1563,7 +1566,7 @@ function draw(now){
 }
 function stop(){
   on=false;cancelAnimationFrame(raf);document.body.classList.remove("chase-mode");
-  btn.textContent="Câmera do observador";btn.setAttribute("aria-pressed","false");
+  btn.textContent=offText();btn.setAttribute("aria-pressed","false");
 }
 async function start(){
   btn.disabled=true;btn.textContent="Carregando avião…";
@@ -1571,10 +1574,11 @@ async function start(){
   catch(e){console.error(e);loading=null;btn.disabled=false;btn.textContent="Falha ao carregar. Tentar de novo";return;}
   btn.disabled=false;
   if(!document.body.classList.contains("flight-mode")){stop();return;}
-  on=true;document.body.classList.add("chase-mode");btn.textContent="Voltar ao avião";btn.setAttribute("aria-pressed","true");
+  on=true;document.body.classList.add("chase-mode");btn.textContent=small.matches?"Voltar":"Voltar ao avião";btn.setAttribute("aria-pressed","true");
   resize();newShot();last=performance.now();raf=requestAnimationFrame(draw);
 }
 btn.onclick=()=>on?stop():start();
+btn.textContent=offText();
 addEventListener("resize",()=>{if(on){resize();if(shot)shot.map=false;}});
 addEventListener("keydown",e=>{if(e.key.toLowerCase()==="c"&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&btn.offsetParent!==null&&!e.ctrlKey&&!e.metaKey)btn.click();});
 // avião da câmera principal: o mesmo modelo, visto por trás
