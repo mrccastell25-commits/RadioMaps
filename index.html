@@ -1560,9 +1560,10 @@ function resize(){
   cam.fov=Math.max(40,2*Math.atan(Math.tan(27.5*RAD)/cam.aspect)/RAD);cam.updateProjectionMatrix();
 }
 function newShot(){
-  dir=-dir;
-  const half=DIST*Math.tan(cam.fov/2*RAD)*cam.aspect;
-  shot={x:-dir*(half+SIZE*.6),z:-DIST,h:dir*Math.PI/2,y:DIST*Math.tan(cam.fov/2*RAD)*.5,age:0,map:false};
+  // mesmo lado sempre (sem efeito espelho), alternando: lateral distante / diagonal de perto
+  dir=-dir;const close=dir>0; // dir começa em 1: a 1ª passagem é a lateral
+  const dist=close?DIST*.55:DIST,h=(close?55:90)*RAD,t=Math.tan(cam.fov/2*RAD),half=dist*t*cam.aspect;
+  shot={x:-(half+SIZE*(close?.3:.6)),z:-dist,h,h0:close?55:90,y:dist*t*(close?.35:.5),age:0,map:false};
 }
 function draw(now){
   if(!on)return;raf=requestAnimationFrame(draw);
@@ -1586,7 +1587,7 @@ async function start(){
   btn.disabled=false;
   if(!document.body.classList.contains("flight-mode")){stop();return;}
   on=true;document.body.classList.add("chase-mode");btn.textContent=small.matches?"Voltar":"Voltar ao avião";btn.setAttribute("aria-pressed","true");
-  resize();newShot();last=performance.now();raf=requestAnimationFrame(draw);
+  resize();dir=1;newShot();last=performance.now();raf=requestAnimationFrame(draw);
 }
 btn.onclick=()=>on?stop():start();
 btn.textContent=offText();
@@ -1627,7 +1628,7 @@ window.chase={stop,pose,lock,frame(map,pos,bearing,bank){
   if(!on)return false;
   state.bank=bank;
   // o mapa fica parado durante cada passagem, como um observador no chão
-  if(!shot.map){shot.map=true;map.jumpTo({center:[pos.lon,pos.lat],zoom:9.2,pitch:75,bearing:(bearing-dir*90+360)%360,padding:{top:Math.round(innerHeight*.45),bottom:0,left:0,right:0}});shot.view={center:map.getCenter(),zoom:map.getZoom(),pitch:map.getPitch(),bearing:map.getBearing()};}
+  if(!shot.map){shot.map=true;map.jumpTo({center:[pos.lon,pos.lat],zoom:9.2,pitch:75,bearing:(bearing-shot.h0+360)%360,padding:{top:Math.round(innerHeight*.45),bottom:0,left:0,right:0}});shot.view={center:map.getCenter(),zoom:map.getZoom(),pitch:map.getPitch(),bearing:map.getBearing()};}
   else{
     // se qualquer outra ação mover o mapa, volta ao enquadramento da passagem
     const a=shot.view,c=map.getCenter();
