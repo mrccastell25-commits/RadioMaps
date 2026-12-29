@@ -1514,6 +1514,11 @@ body.flight-mode:not(.cockpit-mode) #chaseToggle{display:block}
 #chaseView{display:none;position:fixed;inset:0;z-index:4;pointer-events:none;background:linear-gradient(#5f93c8 0,#b9d4ea99 28%,#b9d4ea00 40%)}
 #chaseView canvas{width:100%;height:100%;display:block}
 body.chase-mode #chaseView{display:block}
+#chaseView[data-sky=full]{background:linear-gradient(#2f6aa8,#7fb0dc 60%,#cfe2f2)}
+#chaseView[data-sky=none]{background:none}
+#chaseCam{display:none;position:fixed;z-index:9;left:50%;bottom:calc(58px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);padding:7px 10px;border:1px solid #ffffff28;border-radius:16px;background:#111c;color:#e8f5ff;font-size:13px}
+body.chase-mode #chaseCam{display:block}
+@media (max-width:700px),(pointer:coarse) and (max-height:600px){#chaseCam{top:calc(204px + env(safe-area-inset-top,0px));bottom:auto;left:12px;transform:none;max-width:46vw;font-size:11px}}
 body.flight-mode .maplibregl-ctrl-group{display:none!important}
 #flightPlane canvas{position:absolute;left:-15%;top:-15%;width:130%;height:130%;display:block}
 #flightPlane img{display:none}
@@ -1523,7 +1528,7 @@ body.flight-mode #flightPlane{bottom:33%}
 @media(max-width:700px){body.flight-mode #flightPlane{bottom:40%}}
 body.chase-mode #flightPlane,body.chase-mode #flightHorizon,body.chase-mode #cockpitToggle{display:none!important}
 </style>
-<div id="chaseView" aria-hidden="true"></div><button id="chaseToggle" type="button" aria-pressed="false">Câmera do observador</button>
+<div id="chaseView" aria-hidden="true"></div><select id="chaseCam" aria-label="Escolher câmera"><option value="auto">Todas em sequência</option><option value="lateral">1 · Lateral</option><option value="frente">2 · De frente, por baixo</option><option value="partida">3 · Indo embora</option><option value="sobrevoo">4 · Sobrevoo</option><option value="alto">5 · Vista do alto</option><option value="lado">6 · Voando ao lado</option></select><button id="chaseToggle" type="button" aria-pressed="false">Câmera do observador</button>
 <script>
 (()=>{
 const CDN="https://cdn.jsdelivr.net/npm/three@0.170.0/",RAD=Math.PI/180;
@@ -1560,18 +1565,36 @@ function resize(){
   // mantém pelo menos 55° na horizontal (celular em pé)
   cam.fov=Math.max(40,2*Math.atan(Math.tan(27.5*RAD)/cam.aspect)/RAD);cam.updateProjectionMatrix();
 }
+// start: onde o avião surge | look: para onde o observador olha | end: onde a cena termina
+const CAMS={
+  lateral:{},
+  frente:{start:[-4.8,.37,.6],look:[-.71,.37,.6],end:0},
+  partida:{start:[.3,.35,-.4],look:[1.6,.35,-.4],end:6},
+  sobrevoo:{start:[-.6,.7,0],look:[.5,1,.15],end:3,sky:"full"},
+  alto:{start:[-1.6,-.7,-1],look:[0,-.7,-1],end:1.6,sky:"none",pitch:66,pad:0},
+  lado:{rel:[.35,.12,.8],sky:"",secs:10}
+};
+const ORDER=Object.keys(CAMS),sel=document.getElementById("chaseCam");let turn=0;
 function newShot(){
-  // alterna: lateral distante / câmera que acompanha o avião por baixo, à frente e à esquerda
-  dir=-dir;const track=dir>0; // dir começa em 1: a 1ª passagem é a lateral
-  const t=Math.tan(cam.fov/2*RAD),half=DIST*t*cam.aspect;
-  shot={track,x:-(half+SIZE*.6),z:-DIST,h:Math.PI/2,h0:90,y:DIST*t*.5,age:0,map:false};
-  // d = distância no momento do ângulo da foto (à frente, por baixo, lado esquerdo)
-  if(track){const d=PASS;Object.assign(shot,{x:-4.8*d,z:.6*d,y:.37*d,h0:220});}
+  const name=sel.value==="auto"?ORDER[turn++%ORDER.length]:sel.value,c=CAMS[name];
+  const t=Math.tan(cam.fov/2*RAD),half=DIST*t*cam.aspect,P=PASS;
+  shot={name,c,x:-(half+SIZE*.6),y:DIST*t*.5,z:-DIST,h:Math.PI/2,h0:90,age:0,map:false,off:0};
+  if(c.start)Object.assign(shot,{x:c.start[0]*P,y:c.start[1]*P,z:c.start[2]*P});
+  if(c.rel)Object.assign(shot,{x:0,y:0,z:0,h0:114});
+  if(c.look)shot.h0=90-Math.atan2(c.look[0],-c.look[2])/RAD;
   cam.position.set(0,0,0);cam.rotation.set(0,0,0);
-  if(track)cam.setViewOffset(innerWidth,innerHeight,0,Math.round(innerHeight*.18),innerWidth,innerHeight);else cam.clearViewOffset();
+  shot.off=c.look&&c.sky!=="none"?.18:0;
+  if(shot.off)cam.setViewOffset(innerWidth,innerHeight,0,Math.round(innerHeight*shot.off),innerWidth,innerHeight);else cam.clearViewOffset();
+  view.dataset.sky=c.sky||"";
 }
-function follow(){ // observador parado: a câmera não se move, o avião é que passa
-  cam.position.set(0,0,0);cam.lookAt(-.71*PASS,.37*PASS,.6*PASS);
+function aim(){
+  const c=shot.c,P=PASS;
+  if(c.look){cam.position.set(0,0,0);cam.lookAt(c.look[0]*P,c.look[1]*P,c.look[2]*P);}
+  if(c.rel){ // câmera voando ao lado, presa ao avião
+    const fx=Math.sin(shot.h),fz=-Math.cos(shot.h),d=SIZE*.5/(.7*Math.tan(cam.fov/2*RAD)*cam.aspect);
+    cam.position.set(shot.x+(fx*c.rel[0]-fz*c.rel[2])*d,shot.y+c.rel[1]*d,shot.z+(fz*c.rel[0]+fx*c.rel[2])*d);
+    cam.lookAt(plane.position);
+  }
 }
 function draw(now){
   if(!on)return;raf=requestAnimationFrame(draw);
@@ -1581,10 +1604,12 @@ function draw(now){
   plane.position.set(shot.x,shot.y,shot.z);
   plane.rotation.set(4*RAD,-shot.h,-state.bank*.6*RAD);
   if(shot.track)follow();
-  renderer.render(scene,cam);
-  if(shot.track){if(shot.x>0||shot.age>14)newShot();return;}
-  const n=plane.position.clone().project(cam);
-  if(shot.age>30||shot.z>-50||shot.z<-900||(shot.age>3&&Math.abs(n.x)>1.3))newShot();
+  aim();renderer.render(scene,cam);
+  const c=shot.c;let done=shot.age>30;
+  if(c.rel)done=shot.age>c.secs;
+  else if(c.look)done=shot.x>c.end*PASS||shot.age>16;
+  else{const n=plane.position.clone().project(cam);done=done||shot.z>-50||shot.z<-900||(shot.age>3&&Math.abs(n.x)>1.3);}
+  if(done)newShot();
 }
 function stop(){
   on=false;cancelAnimationFrame(raf);document.body.classList.remove("chase-mode");
@@ -1597,9 +1622,10 @@ async function start(){
   btn.disabled=false;
   if(!document.body.classList.contains("flight-mode")){stop();return;}
   on=true;document.body.classList.add("chase-mode");btn.textContent=small.matches?"Voltar":"Voltar ao avião";btn.setAttribute("aria-pressed","true");
-  resize();dir=1;newShot();last=performance.now();raf=requestAnimationFrame(draw);
+  resize();turn=0;newShot();last=performance.now();raf=requestAnimationFrame(draw);
 }
 btn.onclick=()=>on?stop():start();
+document.getElementById("chaseCam").onchange=e=>{e.target.blur();turn=0;if(on)newShot();};
 btn.textContent=offText();
 addEventListener("resize",()=>{if(on){resize();if(shot)shot.map=false;}});
 addEventListener("keydown",e=>{if(e.key.toLowerCase()==="c"&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&btn.offsetParent!==null&&!e.ctrlKey&&!e.metaKey)btn.click();});
@@ -1641,8 +1667,9 @@ window.chase={stop,pose,lock,frame(map,pos,bearing,bank){
   if(!on)return false;
   state.bank=bank;
   // o mapa fica parado durante cada passagem, como um observador no chão
-  if(!shot.map){shot.map=true;map.jumpTo({center:[pos.lon,pos.lat],zoom:9.2,pitch:75,bearing:(bearing-shot.h0+360)%360,padding:{top:Math.round(innerHeight*.45),bottom:0,left:0,right:0}});shot.view={center:map.getCenter(),zoom:map.getZoom(),pitch:map.getPitch(),bearing:map.getBearing()};}
+  if(!shot.map){shot.map=true;map.jumpTo({center:[pos.lon,pos.lat],zoom:9.2,pitch:shot.c.pitch||75,bearing:(bearing-shot.h0+360)%360,padding:{top:Math.round(innerHeight*(shot.c.pad??.45)),bottom:0,left:0,right:0}});shot.view={center:map.getCenter(),zoom:map.getZoom(),pitch:map.getPitch(),bearing:map.getBearing()};}
   else{
+    if(shot.c.rel){const k=.0022,c=shot.view.center,a=bearing*RAD;shot.view.center={lng:c.lng+Math.sin(a)*k/Math.max(.2,Math.cos(c.lat*RAD)),lat:Math.max(-85,Math.min(85,c.lat+Math.cos(a)*k))};}
     // se qualquer outra ação mover o mapa, volta ao enquadramento da passagem
     const a=shot.view,c=map.getCenter();
     if(Math.abs(c.lng-a.center.lng)+Math.abs(c.lat-a.center.lat)>1e-6||Math.abs(map.getZoom()-a.zoom)+Math.abs(map.getBearing()-a.bearing)+Math.abs(map.getPitch()-a.pitch)>.01)map.jumpTo(a);
