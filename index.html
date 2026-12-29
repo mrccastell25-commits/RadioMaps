@@ -1504,6 +1504,8 @@ body.flight-mode:not(.cockpit-mode) #chaseToggle{display:block}
 body.chase-mode #chaseView{display:block}
 #flightPlane canvas{width:100%;height:100%;display:block}
 #flightPlane.model3d img{display:none}
+body.flight-mode #flightPlane{bottom:33%}
+@media(max-width:700px){body.flight-mode #flightPlane{bottom:40%}}
 body.chase-mode #flightPlane,body.chase-mode #flightHorizon,body.chase-mode #cockpitToggle{display:none!important}
 </style>
 <div id="chaseView" aria-hidden="true"></div><button id="chaseToggle" type="button" aria-pressed="false">Câmera do observador</button>
@@ -1544,7 +1546,7 @@ function resize(){
 function newShot(){
   dir=-dir;
   const half=DIST*Math.tan(cam.fov/2*RAD)*cam.aspect;
-  shot={x:-dir*(half+SIZE*.6),z:-DIST,h:dir*Math.PI/2,y:DIST*Math.tan(cam.fov/2*RAD)*.3,age:0,map:false};
+  shot={x:-dir*(half+SIZE*.6),z:-DIST,h:dir*Math.PI/2,y:DIST*Math.tan(cam.fov/2*RAD)*.5,age:0,map:false};
 }
 function draw(now){
   if(!on)return;raf=requestAnimationFrame(draw);
@@ -1552,7 +1554,7 @@ function draw(now){
   shot.h+=state.bank/30*10*RAD*dt;
   shot.x+=Math.sin(shot.h)*SPEED*dt;shot.z-=Math.cos(shot.h)*SPEED*dt;shot.age+=dt;
   plane.position.set(shot.x,shot.y,shot.z);
-  plane.rotation.set(0,-shot.h,-state.bank*RAD);
+  plane.rotation.set(4*RAD,-shot.h,-state.bank*RAD);
   renderer.render(scene,cam);
   const n=plane.position.clone().project(cam);
   if(shot.age>30||shot.z>-50||shot.z<-900||(shot.age>3&&Math.abs(n.x)>1.3))newShot();
@@ -1593,7 +1595,7 @@ function pose(bank){
   }
   const w=main.holder.clientWidth;if(!w||on)return;
   if(w!==main.w){main.w=w;const px=Math.min(2048,Math.round(w*Math.min(2,devicePixelRatio)*2));main.r.setSize(px,Math.round(px*1472/2630),false);}
-  main.jet.rotation.set(0,-bank*.2*RAD,-bank*RAD);
+  main.jet.rotation.order="YXZ";main.jet.rotation.set(4*RAD,-bank*.2*RAD,-bank*RAD);
   main.r.render(main.sc,main.c);
   main.holder.classList.add("model3d");
 }
