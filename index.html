@@ -1566,12 +1566,12 @@ function newShot(){
   const t=Math.tan(cam.fov/2*RAD),half=DIST*t*cam.aspect;
   shot={track,x:-(half+SIZE*.6),z:-DIST,h:Math.PI/2,h0:90,y:DIST*t*.5,age:0,map:false};
   // d = distância no momento do ângulo da foto (à frente, por baixo, lado esquerdo)
-  if(track){const d=PASS;Object.assign(shot,{x:-1.7*d,z:.6*d,y:.37*d,h0:199});}
+  if(track){const d=PASS;Object.assign(shot,{x:-4.8*d,z:.6*d,y:.37*d,h0:220});}
   cam.position.set(0,0,0);cam.rotation.set(0,0,0);
   if(track)cam.setViewOffset(innerWidth,innerHeight,0,Math.round(innerHeight*.18),innerWidth,innerHeight);else cam.clearViewOffset();
 }
-function follow(){ // o observador não sai do lugar, só vira para acompanhar
-  cam.position.set(0,0,0);cam.lookAt(plane.position);
+function follow(){ // observador parado: a câmera não se move, o avião é que passa
+  cam.position.set(0,0,0);cam.lookAt(-.71*PASS,.37*PASS,.6*PASS);
 }
 function draw(now){
   if(!on)return;raf=requestAnimationFrame(draw);
@@ -1582,7 +1582,7 @@ function draw(now){
   plane.rotation.set(4*RAD,-shot.h,-state.bank*.6*RAD);
   if(shot.track)follow();
   renderer.render(scene,cam);
-  if(shot.track){if(shot.x>2.8*PASS||shot.age>14)newShot();return;}
+  if(shot.track){if(shot.x>0||shot.age>14)newShot();return;}
   const n=plane.position.clone().project(cam);
   if(shot.age>30||shot.z>-50||shot.z<-900||(shot.age>3&&Math.abs(n.x)>1.3))newShot();
 }
@@ -1643,7 +1643,6 @@ window.chase={stop,pose,lock,frame(map,pos,bearing,bank){
   // o mapa fica parado durante cada passagem, como um observador no chão
   if(!shot.map){shot.map=true;map.jumpTo({center:[pos.lon,pos.lat],zoom:9.2,pitch:75,bearing:(bearing-shot.h0+360)%360,padding:{top:Math.round(innerHeight*.45),bottom:0,left:0,right:0}});shot.view={center:map.getCenter(),zoom:map.getZoom(),pitch:map.getPitch(),bearing:map.getBearing()};}
   else{
-    if(shot.track)shot.view.bearing=((bearing-90+Math.atan2(shot.x,-shot.z)/RAD+540)%360)-180;
     // se qualquer outra ação mover o mapa, volta ao enquadramento da passagem
     const a=shot.view,c=map.getCenter();
     if(Math.abs(c.lng-a.center.lng)+Math.abs(c.lat-a.center.lat)>1e-6||Math.abs(map.getZoom()-a.zoom)+Math.abs(map.getBearing()-a.bearing)+Math.abs(map.getPitch()-a.pitch)>.01)map.jumpTo(a);
