@@ -1533,7 +1533,7 @@ body.chase-mode #flightPlane,body.chase-mode #flightHorizon,body.chase-mode #coc
 (()=>{
 const CDN="https://cdn.jsdelivr.net/npm/three@0.170.0/",RAD=Math.PI/180;
 // ajustes da câmera
-const DIST=140,SPEED=35,SIZE=32,PASS=60;
+const DIST=140,SPEED=35,SIZE=32,PASS=60,ZOOM=1.35;
 const view=document.getElementById("chaseView"),btn=document.getElementById("chaseToggle");
 const small=matchMedia("(max-width:700px),(pointer:coarse) and (max-height:600px)");
 const offText=()=>small.matches?"Observador":"Câmera do observador";
@@ -1563,7 +1563,7 @@ async function load(){
 function resize(){
   const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);cam.aspect=w/h;
   // mantém pelo menos 55° na horizontal (celular em pé)
-  cam.fov=Math.max(40,2*Math.atan(Math.tan(27.5*RAD)/cam.aspect)/RAD);cam.updateProjectionMatrix();
+  cam.fov=Math.max(40,2*Math.atan(Math.tan(27.5*RAD)/cam.aspect)/RAD);cam.zoom=ZOOM;cam.updateProjectionMatrix();
 }
 // start: onde o avião surge | look: para onde o observador olha | end: onde a cena termina
 const CAMS={
@@ -1577,7 +1577,7 @@ const CAMS={
 const ORDER=Object.keys(CAMS),sel=document.getElementById("chaseCam");let turn=0;
 function newShot(){
   const name=sel.value==="auto"?ORDER[turn++%ORDER.length]:sel.value,c=CAMS[name];
-  const t=Math.tan(cam.fov/2*RAD),half=DIST*t*cam.aspect,P=PASS;
+  const t=Math.tan(cam.fov/2*RAD),half=DIST*t*cam.aspect/ZOOM,P=PASS;
   shot={name,c,x:-(half+SIZE*.6),y:DIST*t*.5,z:-DIST,h:Math.PI/2,h0:90,age:0,map:false,off:0};
   if(c.start)Object.assign(shot,{x:c.start[0]*P,y:c.start[1]*P,z:c.start[2]*P});
   if(c.rel)Object.assign(shot,{x:0,y:0,z:0,h0:114});
@@ -1586,6 +1586,12 @@ function newShot(){
   shot.off=c.look&&c.sky!=="none"?.18:0;
   if(shot.off)cam.setViewOffset(innerWidth,innerHeight,0,Math.round(innerHeight*shot.off),innerWidth,innerHeight);else cam.clearViewOffset();
   view.dataset.sky=c.sky||"";
+  for(let i=0;i<400&&!visible();i++){shot.x+=Math.sin(shot.h);shot.z-=Math.cos(shot.h);}
+}
+function visible(){
+  plane.position.set(shot.x,shot.y,shot.z);aim();cam.updateMatrixWorld();
+  const f=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+  return f.intersectsSphere(new T.Sphere(plane.position,SIZE*.3));
 }
 function aim(){
   const c=shot.c,P=PASS;
@@ -1605,10 +1611,10 @@ function draw(now){
   plane.rotation.set(4*RAD,-shot.h,-state.bank*.6*RAD);
   if(shot.track)follow();
   aim();renderer.render(scene,cam);
-  const c=shot.c;let done=shot.age>30;
-  if(c.rel)done=shot.age>c.secs;
-  else if(c.look)done=shot.x>c.end*PASS||shot.age>16;
-  else{const n=plane.position.clone().project(cam);done=done||shot.z>-50||shot.z<-900||(shot.age>3&&Math.abs(n.x)>1.3);}
+  const c=shot.c,seen=visible();if(seen)shot.seen=true;
+  let done=shot.age>30||(shot.seen&&!seen)||(!shot.seen&&shot.age>2);
+  if(c.rel)done=done||shot.age>c.secs;
+  else done=done||plane.position.length()>6*PASS;
   if(done)newShot();
 }
 function stop(){
