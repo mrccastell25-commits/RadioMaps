@@ -233,7 +233,7 @@ body.esri-mode #esriAttr{display:none!important}
 const MAPTILER_KEY="COLOQUE_SUA_NOVA_CHAVE_MAPTILER_AQUI"; // só é usada no modo Satélite 3D
 const HOME={center:[-51.18,-29.9],zoom:1.8};
 const RADIOMAPS_API="";
-const APP_VERSION="2027.01.02-b"; // muda a cada atualização do app
+const APP_VERSION="2027.01.02-c"; // muda a cada atualização do app
 let catMeta={t:0,n:0};
 const CATALOG_URL="estacoes.json"; // catálogo único gerado por construtor.html
 const DIAL_URL="dialtuner_br.json"; // gerado por sync_dialtuner.mjs (opcional)
@@ -1745,53 +1745,57 @@ async function poll(){
   setTimeout(poll,5000);
 }
 
-/* trajetória: 45 min já percorridos (linha contínua) e 90 min à frente (tracejada) */
-let track=[];
-async function loadTrack(){
+/* órbita: anel fechado, calculado pelo plano em que a ISS gira (descontada a rotação da Terra) */
+const D=Math.PI/180,SPIN=360/86164; // graus por segundo
+const vec=(lat,lon)=>[Math.cos(lat*D)*Math.cos(lon*D),Math.cos(lat*D)*Math.sin(lon*D),Math.sin(lat*D)];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const unit=a=>{const n=Math.hypot(...a)||1;return a.map(x=>x/n);};
+let plane=null; // direção perpendicular à órbita, no instante t0
+async function loadOrbit(){
   let wait=300000;
   if(!document.hidden){
-    try{const t0=Math.floor(Date.now()/1000),ts=[],all=[];for(let m=-45;m<=90;m+=3)ts.push(t0+m*60);
-      for(let i=0;i<ts.length;i+=10){ // até 10 instantes por consulta, sem passar do limite da API
-        await new Promise(r=>setTimeout(r,1500));
-        all.push(...await getJSON(`${API}/satellites/25544/positions?timestamps=${ts.slice(i,i+10).join(",")}`));
-      }
-      track=all.map(d=>({t:d.timestamp*1000,lat:d.latitude,lon:d.longitude}));
-    }catch(e){console.warn("[ISS] trajetória:",e);wait=30000;}
+    try{await new Promise(r=>setTimeout(r,1500));
+      const t0=Math.floor(Date.now()/1000),ts=Array.from({length:10},(_,i)=>t0+i*300);
+      const l=await getJSON(`${API}/satellites/25544/positions?timestamps=${ts.join(",")}`);
+      const v=l.map(d=>vec(d.latitude,d.longitude+SPIN*(d.timestamp-t0))),n=[0,0,0];
+      for(let i=1;i<v.length;i++)cross(v[i-1],v[i]).forEach((x,j)=>n[j]+=x);
+      plane={t0,n:unit(n)};
+    }catch(e){console.warn("[ISS] órbita:",e);wait=30000;}
   }else wait=5000;
-  setTimeout(loadTrack,wait);
+  setTimeout(loadOrbit,wait);
 }
-const D=Math.PI/180;
-function arc(a,b){ // divide o trecho em partes seguindo a curvatura da Terra
-  const v=p=>[Math.cos(p.lat*D)*Math.cos(p.lon*D),Math.cos(p.lat*D)*Math.sin(p.lon*D),Math.sin(p.lat*D)],A=v(a),B=v(b),out=[];
-  for(let i=1;i<=6;i++){const k=i/6,[x,y,z]=A.map((n,j)=>n+(B[j]-n)*k);out.push({lon:Math.atan2(y,x)/D,lat:Math.atan2(z,Math.hypot(x,y))/D});}
+function ring(p){ // volta completa que passa pela posição atual
+  if(!plane)return[];
+  const [x,y,z]=plane.n,a=-SPIN*(Date.now()/1000-plane.t0)*D,n=[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a),z];
+  const c=vec(p.lat,p.lon),dot=c[0]*n[0]+c[1]*n[1]+c[2]*n[2],u=unit(c.map((q,i)=>q-dot*n[i])),w=cross(n,u),out=[];
+  for(let t=0;t<=360;t+=3){const q=u.map((m,i)=>m*Math.cos(t*D)+w[i]*Math.sin(t*D));out.push({lat:Math.asin(Math.max(-1,Math.min(1,q[2])))/D,lon:Math.atan2(q[1],q[0])/D});}
   return out;
 }
-function paths(p){ // [percorrido, previsto], os dois ligados à posição atual
-  const t=Date.now(),smooth=l=>l.reduce((o,q,i)=>o.concat(i?arc(l[i-1],q):[q]),[]);
-  if(!track.length)return[[],[]];
-  return[smooth([...track.filter(q=>q.t<t-5000),p]),smooth([p,...track.filter(q=>q.t>t+5000)])];
-}
+/* no globo fixo a órbita fica na altitude real, um pouco acima da superfície */
+function lift(q,g){const a=gP(q.lon,q.lat,g),k=1+(last?last.altitude:420)/6371,x=g.cx+(a[0]-g.cx)*k,y=g.cy+(a[1]-g.cy)*k;
+  return{x,y,seen:a[2]>0||Math.hypot(x-g.cx,y-g.cy)>g.r};} // seen: não está atrás do planeta
 const cv=document.createElement("canvas");cv.id="issPath";cv.setAttribute("aria-hidden","true");document.body.appendChild(cv);
 function drawPath(p){
   const dpr=Math.min(devicePixelRatio||1,1.5),W=Math.round(innerWidth*dpr),H=Math.round(innerHeight*dpr),c=cv.getContext("2d");
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}
   c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H);
   if(!p||mapMode!=="simple")return;
-  const g=gGeom(),b=globeCanvas.getBoundingClientRect();c.setTransform(dpr,0,0,dpr,b.left*dpr,b.top*dpr);c.lineWidth=2;c.lineCap="round";
-  paths(p).forEach((line,i)=>{
-    c.setLineDash(i?[6,7]:[]);c.strokeStyle=i?"rgba(255,213,74,.75)":"#ffd54a";c.beginPath();let pen=false;
-    for(const q of line){const a=gP(q.lon,q.lat,g);if(a[2]>0){pen?c.lineTo(a[0],a[1]):c.moveTo(a[0],a[1]);pen=true;}else pen=false;}
+  const g=gGeom(),b=globeCanvas.getBoundingClientRect(),pts=ring(p).map(q=>lift(q,g));
+  c.setTransform(dpr,0,0,dpr,b.left*dpr,b.top*dpr);c.lineWidth=2;c.lineCap="round";
+  for(const front of [false,true]){ // o lado de trás aparece fraco e tracejado
+    c.setLineDash(front?[]:[4,7]);c.strokeStyle=front?"#ffd54a":"rgba(255,213,74,.3)";c.beginPath();
+    for(let i=1;i<pts.length;i++)if((pts[i-1].seen&&pts[i].seen)===front){c.moveTo(pts[i-1].x,pts[i-1].y);c.lineTo(pts[i].x,pts[i].y);}
     c.stroke();
-  });
+  }
 }
 let lineAt=0;
 function mapPath(p){ // modos de satélite: camadas do MapLibre (recriadas quando o estilo muda)
   if(Date.now()-lineAt<1000)return;
   try{
-    const feats=paths(p).map((line,i)=>{let lon=null;return{type:"Feature",properties:{next:i},geometry:{type:"LineString",coordinates:line.map(q=>{let x=q.lon;if(lon!==null)x+=Math.round((lon-x)/360)*360;lon=x;return[x,q.lat];})}};}).filter(f=>f.geometry.coordinates.length>1);
+    const feats=[ring(p)].map((line,i)=>{let lon=null;return{type:"Feature",properties:{next:i},geometry:{type:"LineString",coordinates:line.map(q=>{let x=q.lon;if(lon!==null)x+=Math.round((lon-x)/360)*360;lon=x;return[x,q.lat];})}};}).filter(f=>f.geometry.coordinates.length>1);
     const data={type:"FeatureCollection",features:feats};
     if(map.getSource("iss"))map.getSource("iss").setData(data);else map.addSource("iss",{type:"geojson",data});
-    for(const i of [0,1])if(!map.getLayer("iss"+i))map.addLayer({id:"iss"+i,type:"line",source:"iss",filter:["==",["get","next"],i],paint:Object.assign({"line-color":"#ffd54a","line-width":2},i?{"line-dasharray":[3,3],"line-opacity":.75}:{})});
+    for(const i of [0])if(!map.getLayer("iss"+i))map.addLayer({id:"iss"+i,type:"line",source:"iss",filter:["==",["get","next"],i],paint:{"line-color":"#ffd54a","line-width":2}});
     lineAt=Date.now();
   }catch{} // estilo ainda carregando: tenta no próximo quadro
 }
@@ -1821,8 +1825,8 @@ function frame(){
   if(p&&!simple){marker.setLngLat([p.lon,p.lat]);if(!onMap){marker.addTo(map);onMap=true;}}
   else if(onMap){marker.remove();onMap=false;}
   let show=false;
-  if(p&&simple){const g=gGeom(),q=gP(p.lon,p.lat,g);
-    if(q[2]>.05){const b=globeCanvas.getBoundingClientRect();flat.style.transform=`translate(${b.left+q[0]}px,${b.top+q[1]}px)`;show=true;}}
+  if(p&&simple){const q=lift(p,gGeom());
+    if(q.seen){const b=globeCanvas.getBoundingClientRect();flat.style.transform=`translate(${b.left+q.x}px,${b.top+q.y}px)`;show=true;}}
   flat.hidden=!show;
   drawPath(p);if(p&&!simple){if(!map.getSource("iss"))lineAt=0;mapPath(p);}
   requestAnimationFrame(frame);
@@ -1869,7 +1873,7 @@ window.issAdmin=()=>{
     try{await fbReady;await fbDb.ref(PATH).set({url:u});setCam(u);if(!win.hidden)open();admList();toast("Câmera da ISS salva no Firebase.");}
     catch(x){admFail(d,x);}};
 };
-poll();loadTrack();frame();
+poll();loadOrbit();frame();
 })();
 </script>
 </body>
