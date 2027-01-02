@@ -233,7 +233,7 @@ body.esri-mode #esriAttr{display:none!important}
 const MAPTILER_KEY="COLOQUE_SUA_NOVA_CHAVE_MAPTILER_AQUI"; // só é usada no modo Satélite 3D
 const HOME={center:[-51.18,-29.9],zoom:1.8};
 const RADIOMAPS_API="";
-const APP_VERSION="2027.01.02-d"; // muda a cada atualização do app
+const APP_VERSION="2027.01.02-e"; // muda a cada atualização do app
 let catMeta={t:0,n:0};
 const CATALOG_URL="estacoes.json"; // catálogo único gerado por construtor.html
 const DIAL_URL="dialtuner_br.json"; // gerado por sync_dialtuner.mjs (opcional)
@@ -1753,8 +1753,8 @@ let plane=null,orbitTimer=0,pollTimer=0;
 const active=()=>mapMode==="esri"&&issOn&&!flightMode; // só no modo Estação Internacional // direção perpendicular à órbita, no instante t0
 async function loadOrbit(){
   clearTimeout(orbitTimer);let wait=300000;
-  if(!document.hidden&&active()){
-    try{await new Promise(r=>setTimeout(r,1500));
+  if(!document.hidden){
+    try{
       const t0=Math.floor(Date.now()/1000),ts=Array.from({length:10},(_,i)=>t0+i*300);
       const l=await getJSON(`${API}/satellites/25544/positions?timestamps=${ts.join(",")}`);
       const v=l.map(d=>vec(d.latitude,d.longitude+SPIN*(d.timestamp-t0))),n=[0,0,0];
@@ -1785,7 +1785,7 @@ function mapPath(p){ // modos de satélite: camadas do MapLibre (recriadas quand
 
 /* marcadores: um para o globo fixo e outro para os modos de satélite */
 function makePin(){
-  const b=document.createElement("button");b.type="button";b.className="iss-pin";b.hidden=true;
+  const b=document.createElement("button");b.type="button";b.className="iss-pin";
   b.innerHTML="🛰️<small>ISS</small>";b.setAttribute("aria-label","Abrir câmera ao vivo da ISS");
   b.onclick=e=>{e.stopPropagation();open();};
   for(const t of ["pointerdown","mousedown","touchstart","dblclick"])b.addEventListener(t,e=>e.stopPropagation(),{passive:true});
@@ -1810,8 +1810,8 @@ function clearMap(){
 function frame(){
   if(active()!==on){
     on=!on;$("issGo").hidden=!on;
-    if(on){centered=false;lineAt=0;poll();loadOrbit();}
-    else{clearMap();close();last=prev=plane=null;place="";placeAt=0;}
+    if(on){centered=false;lineAt=0;poll();}
+    else{clearMap();close();last=prev=null;place="";placeAt=0;}
   }
   const p=on&&now();
   if(p){
@@ -1863,7 +1863,7 @@ window.issAdmin=()=>{
     try{await fbReady;await fbDb.ref(PATH).set({url:u});setCam(u);if(!win.hidden)open();admList();toast("Câmera da ISS salva no Firebase.");}
     catch(x){admFail(d,x);}};
 };
-frame();
+frame();orbitTimer=setTimeout(loadOrbit,1200); // 1,2 s: não coincide com a consulta de posição
 })();
 </script>
 </body>
