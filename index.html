@@ -233,7 +233,7 @@ body.esri-mode #esriAttr{display:none!important}
 const MAPTILER_KEY="COLOQUE_SUA_NOVA_CHAVE_MAPTILER_AQUI"; // só é usada no modo Satélite 3D
 const HOME={center:[-51.18,-29.9],zoom:1.8};
 const RADIOMAPS_API="";
-const APP_VERSION="2026.12.26-i"; // muda a cada atualização do app
+const APP_VERSION="2027.01.02-a"; // muda a cada atualização do app
 let catMeta={t:0,n:0};
 const CATALOG_URL="estacoes.json"; // catálogo único gerado por construtor.html
 const DIAL_URL="dialtuner_br.json"; // gerado por sync_dialtuner.mjs (opcional)
@@ -1299,7 +1299,7 @@ void main(){
       d.querySelector("form").onsubmit=async e=>{e.preventDefault();try{const h=await sha(e.target.s.value);if(h!==await currentHash())return admFail(d,"Senha incorreta.");admHash=h;d.close();openAdmin();}catch(x){admFail(d,x);}};
     }
     function admList(){
-      const d=admDialog('<h3>Globos cadastrados</h3><ul></ul><button class="n">+ Novo globo</button><button class="p">Trocar senha</button><button class="o">Sair do admin</button><button class="x">Fechar</button>'),ul=d.querySelector("ul");
+      const d=admDialog('<h3>Globos cadastrados</h3><ul></ul><button class="n">+ Novo globo</button><button class="c">Câmera da ISS</button><button class="p">Trocar senha</button><button class="o">Sair do admin</button><button class="x">Fechar</button>'),ul=d.querySelector("ul");
       const all=Object.entries(customGlobes);
       if(!all.length)ul.textContent="Nenhum globo cadastrado ainda.";
       all.forEach(([id,g])=>{const li=document.createElement("li"),n=document.createElement("span"),ed=document.createElement("button"),del=document.createElement("button");
@@ -1309,6 +1309,7 @@ void main(){
         li.append(n,ed,del);ul.appendChild(li);});
       d.querySelector(".n").onclick=()=>admForm();
       d.querySelector(".p").onclick=admPassword;
+      d.querySelector(".c").onclick=()=>window.issAdmin();
       d.querySelector(".o").onclick=()=>{admHash=null;d.close();};
       d.querySelector(".x").onclick=()=>d.close();
     }
@@ -1682,6 +1683,140 @@ window.chase={stop,pose,lock,frame(map,pos,bearing,bank){
   }
   return true;
 }};
+})();
+</script>
+<style>
+.iss-pin{position:fixed;left:0;top:0;z-index:2;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;border:0;background:none;cursor:pointer;font-size:24px;line-height:44px}
+.maplibregl-marker.iss-pin{position:absolute;margin:0}
+.iss-pin::before{content:"";position:absolute;inset:5px;border:2px solid #ffd54a;border-radius:50%;background:#07132199;z-index:-1}
+.iss-pin small{position:absolute;top:40px;left:50%;transform:translateX(-50%);white-space:nowrap;font:600 11px/1.3 sans-serif;color:#fff3c4;background:#071321e6;border-radius:6px;padding:2px 7px}
+.iss-pin[hidden]{display:none}
+#issWin{position:fixed;z-index:33;right:16px;top:72px;width:min(480px,calc(100vw - 32px));display:flex;flex-direction:column;background:#0b1220;color:#dff6ff;border:1px solid #22d3ee;border-radius:12px;overflow:hidden;box-shadow:0 12px 40px #000a}
+#issWin[hidden]{display:none}
+#issWin.max{inset:0!important;width:auto;border:0;border-radius:0;z-index:38}
+#issWin header{display:flex;align-items:center;gap:8px;padding:8px 10px;cursor:move;touch-action:none;user-select:none}
+#issWin.max header{cursor:default;padding-top:calc(8px + env(safe-area-inset-top,0px))}
+#issWin header b{flex:1;font-size:14px}
+#issWin button,#issWin a{font:inherit;font-size:12px;color:#fff;background:#082f49;border:1px solid #22d3ee;border-radius:8px;padding:6px 10px;cursor:pointer;text-decoration:none}
+#issWin iframe{width:100%;aspect-ratio:16/9;border:0;background:#000}
+#issWin.max iframe{aspect-ratio:auto;flex:1;min-height:0}
+#issWin footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;font-size:12px}
+body.flight-mode .iss-pin,body.flight-mode #issWin,body.flight-mode #issGo{display:none!important}
+</style>
+<div id="issWin" role="dialog" aria-label="Câmera ao vivo da ISS" hidden>
+<header><b>Câmera ao vivo da ISS</b><button type="button" id="issMax">Maximizar</button><button type="button" id="issClose">Fechar</button></header>
+<iframe id="issFrame" title="Transmissão ao vivo da ISS" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+<footer><span id="issInfo">Localizando a ISS…</span><a id="issYt" target="_blank" rel="noopener">Abrir no YouTube</a></footer>
+</div>
+<script>
+/* ===== ISS em tempo real (wheretheiss.at) + câmera ao vivo ===== */
+(()=>{
+const API="https://api.wheretheiss.at/v1",PATH="radiomaps/iss",DEF="https://www.youtube.com/watch?v=fO9e9jnhYK8";
+const ytId=u=>{const m=String(u||"").trim().match(/^https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|live\/|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})(?![\w-])/);return m?m[1]:"";};
+let cam=DEF;try{const c=localStorage.getItem("radiomaps:iss");if(ytId(c))cam=c;}catch{}
+const setCam=u=>{cam=u;try{localStorage.setItem("radiomaps:iss",u);}catch{}};
+const loadCam=async()=>{await fbReady;const v=(await fbDb.ref(PATH).once("value")).val();if(v&&ytId(v.url))setCam(v.url);};
+loadCam().catch(e=>console.warn("[ISS] link da câmera:",e));
+
+/* posição: consulta a cada 5 s (limite da API: ~1 por segundo) e estima o movimento entre consultas */
+let last=null,prev=null,place="",placeAt=0;
+const now=()=>{
+  if(!last)return null;let lat=last.latitude,lon=last.longitude;
+  if(prev){const k=Math.min(15000,Date.now()-last.at)/(last.at-prev.at),dl=((lon-prev.longitude+540)%360)-180;
+    lat+=(lat-prev.latitude)*k;lon=((lon+dl*k+540)%360)-180;}
+  return{lat,lon};
+};
+const getJSON=async u=>{const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);return r.json();};
+async function findPlace(){
+  placeAt=Date.now();
+  try{const j=await getJSON(`${API}/coordinates/${last.latitude.toFixed(4)},${last.longitude.toFixed(4)}`),cc=j.country_code;
+    place=/^[A-Z]{2}$/.test(cc||"")?"sobre "+new Intl.DisplayNames(["pt-BR"],{type:"region"}).of(cc):"sobre o oceano";
+  }catch{place="";}
+}
+async function poll(){
+  if(!document.hidden){
+    try{const d=await getJSON(API+"/satellites/25544");d.at=Date.now();
+      prev=last&&d.at-last.at<20000?last:null;last=d;
+      if(d.at-placeAt>20000)setTimeout(()=>findPlace().then(text),1200);
+    }catch(e){console.warn("[ISS]",e);if(last&&Date.now()-last.at>30000){last=prev=null;}}
+    text();
+  }
+  setTimeout(poll,5000);
+}
+
+/* marcadores: um para o globo fixo e outro para os modos de satélite */
+function makePin(){
+  const b=document.createElement("button");b.type="button";b.className="iss-pin";b.hidden=true;
+  b.innerHTML="🛰️<small>ISS</small>";b.setAttribute("aria-label","Abrir câmera ao vivo da ISS");
+  b.onclick=e=>{e.stopPropagation();open();};
+  for(const t of ["pointerdown","mousedown","touchstart","dblclick"])b.addEventListener(t,e=>e.stopPropagation(),{passive:true});
+  return b;
+}
+const flat=makePin();document.body.appendChild(flat);
+const sat=makePin();sat.hidden=false;
+const marker=new maplibregl.Marker({element:sat,opacityWhenCovered:"0"});
+let onMap=false;
+
+function text(){
+  const ok=!!last;
+  const where=ok?(place||"em órbita"):"";
+  for(const b of [flat,sat]){b.querySelector("small").textContent=ok?"ISS "+where:"ISS";
+    b.title=ok?`ISS ${where}. Altitude ${Math.round(last.altitude)} km, ${Math.round(last.velocity).toLocaleString("pt-BR")} km/h. Clique para ver a câmera.`:"";}
+  $("issInfo").textContent=ok?`${where.charAt(0).toUpperCase()+where.slice(1)} (${last.latitude.toFixed(1)}°, ${last.longitude.toFixed(1)}°), ${Math.round(last.altitude)} km de altitude`:"Posição indisponível no momento";
+}
+function frame(){
+  const p=now(),simple=mapMode==="simple";
+  if(p&&!simple){marker.setLngLat([p.lon,p.lat]);if(!onMap){marker.addTo(map);onMap=true;}}
+  else if(onMap){marker.remove();onMap=false;}
+  let show=false;
+  if(p&&simple){const g=gGeom(),q=gP(p.lon,p.lat,g);
+    if(q[2]>.05){const b=globeCanvas.getBoundingClientRect();flat.style.transform=`translate(${b.left+q[0]}px,${b.top+q[1]}px)`;show=true;}}
+  flat.hidden=!show;
+  requestAnimationFrame(frame);
+}
+
+/* botão no topo: gira o globo até a ISS (ela pode estar no lado de trás) */
+const go=document.createElement("button");go.id="issGo";go.type="button";go.textContent="🛰️";go.title="Localizar a ISS";go.setAttribute("aria-label","Localizar a ISS");
+go.onclick=()=>{
+  const p=now();if(!p)return toast("Ainda não recebi a posição da ISS. Tente em alguns segundos.");
+  exitIntro();stopSpin();
+  if(mapMode==="simple")animGlobe(p.lon,p.lat,gFitZoom(),1400);else map.flyTo({center:[p.lon,p.lat],zoom:2.5,padding:noPad});
+  toast("ISS "+(place||"em órbita")+". Toque no satélite para abrir a câmera.");
+};
+document.querySelector(".top").prepend(go);
+
+/* janela do vídeo */
+const win=$("issWin"),head=win.querySelector("header");
+function setMax(on){win.classList.toggle("max",on);$("issMax").textContent=on?"Restaurar":"Maximizar";}
+function open(){
+  const id=ytId(cam)||ytId(DEF),src=`https://www.youtube.com/embed/${id}?autoplay=1&mute=1&playsinline=1&rel=0`;
+  if($("issFrame").getAttribute("src")!==src)$("issFrame").src=src;
+  $("issYt").href="https://www.youtube.com/watch?v="+id;win.hidden=false;$("issMax").focus();
+  loadCam().then(()=>{if(!win.hidden&&ytId(cam)!==id)open();}).catch(()=>{});
+}
+function close(){win.hidden=true;setMax(false);$("issFrame").removeAttribute("src");}
+$("issMax").onclick=()=>setMax(!win.classList.contains("max"));
+$("issClose").onclick=close;
+win.addEventListener("keydown",e=>{e.stopPropagation();if(e.key==="Escape")win.classList.contains("max")?setMax(false):close();});
+let drag=null;
+head.addEventListener("pointerdown",e=>{if(e.target.closest("button")||win.classList.contains("max"))return;const b=win.getBoundingClientRect();drag={x:e.clientX-b.left,y:e.clientY-b.top};head.setPointerCapture(e.pointerId);});
+head.addEventListener("pointermove",e=>{if(!drag)return;win.style.right="auto";
+  win.style.left=Math.max(0,Math.min(innerWidth-win.offsetWidth,e.clientX-drag.x))+"px";
+  win.style.top=Math.max(0,Math.min(innerHeight-head.offsetHeight,e.clientY-drag.y))+"px";});
+for(const t of ["pointerup","pointercancel"])head.addEventListener(t,()=>drag=null);
+addEventListener("resize",()=>{win.style.left=win.style.top=win.style.right="";});
+
+/* área administrativa */
+window.issAdmin=()=>{
+  const d=admDialog('<h3>Câmera da ISS</h3><form><label>Link do vídeo ao vivo no YouTube<input type="url" name="url" required></label><button>Salvar</button><button type="button" class="x">Voltar</button></form>'),f=d.querySelector("form");
+  f.elements.url.value=cam;
+  d.querySelector(".x").onclick=admList;
+  f.onsubmit=async e=>{e.preventDefault();const u=f.elements.url.value.trim();
+    if(!ytId(u))return admFail(d,"Use o link de um vídeo do YouTube (watch?v=, youtu.be ou /live/).");
+    try{await fbReady;await fbDb.ref(PATH).set({url:u});setCam(u);if(!win.hidden)open();admList();toast("Câmera da ISS salva no Firebase.");}
+    catch(x){admFail(d,x);}};
+};
+poll();frame();
 })();
 </script>
 </body>
