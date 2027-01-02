@@ -203,7 +203,7 @@ body.esri-mode #esriAttr{display:none!important}
  <div id="sm"></div><div class="verTxt vstart"></div>
 </div>
 <button id="startBtn">⌂ INÍCIO</button>
-<div class="top"><button id="flightAudioToggle" type="button" aria-label="Mutar áudio do voo" aria-pressed="false" title="Mutar áudio do voo">🔊</button><select id="mapMode" aria-label="Modo do mapa"><optgroup label="Globo fixo (sem API)"><option value="simple:atual" selected>Globo • NASA</option><option value="simple:antigo">Globo • Antigo</option><option value="simple:jurassico">Globo • Jurássico</option><option value="simple:politico" title="Imagem: globo-politico-desktop.jpg ou globo-politico-celular.jpg">Globo • Político</option></optgroup><optgroup label="Satélite"><option value="esri">Satélite • Esri (sem chave)</option><option value="satellite">Satélite • MapTiler (chave)</option><option value="flying">Voando</option></optgroup></select><button id="home">Visão global</button><button id="b2">2D</button><button id="b3">3D</button><button id="fs" class="mobonly">Tela cheia</button><button id="pwr" class="mobonly">⏻ Sair</button></div>
+<div class="top"><button id="flightAudioToggle" type="button" aria-label="Mutar áudio do voo" aria-pressed="false" title="Mutar áudio do voo">🔊</button><select id="mapMode" aria-label="Modo do mapa"><optgroup label="Globo fixo (sem API)"><option value="simple:atual" selected>Globo • NASA</option><option value="simple:antigo">Globo • Antigo</option><option value="simple:jurassico">Globo • Jurássico</option><option value="simple:politico" title="Imagem: globo-politico-desktop.jpg ou globo-politico-celular.jpg">Globo • Político</option></optgroup><optgroup label="Satélite"><option value="esri">Satélite • Esri</option><option value="esri:iss">Satélite • Estação Internacional</option></optgroup><optgroup label="Voo"><option value="flying">Voando</option></optgroup></select><button id="home">Visão global</button><button id="b2">2D</button><button id="b3">3D</button><button id="fs" class="mobonly">Tela cheia</button><button id="pwr" class="mobonly">⏻ Sair</button></div>
 <div id="side">
  <div id="panel">
   <div id="ph"><div class="av" id="av">♪</div><div class="t"><div id="pt">RadioMaps</div><div id="ps">Explore o globo</div></div><div id="clock"></div></div>
@@ -233,7 +233,7 @@ body.esri-mode #esriAttr{display:none!important}
 const MAPTILER_KEY="COLOQUE_SUA_NOVA_CHAVE_MAPTILER_AQUI"; // só é usada no modo Satélite 3D
 const HOME={center:[-51.18,-29.9],zoom:1.8};
 const RADIOMAPS_API="";
-const APP_VERSION="2027.01.02-c"; // muda a cada atualização do app
+const APP_VERSION="2027.01.02-d"; // muda a cada atualização do app
 let catMeta={t:0,n:0};
 const CATALOG_URL="estacoes.json"; // catálogo único gerado por construtor.html
 const DIAL_URL="dialtuner_br.json"; // gerado por sync_dialtuner.mjs (opcional)
@@ -241,7 +241,7 @@ const CACHE_VER="5"; // só precisa mudar se você alterar a estrutura dos dados
 const CUSTOM_STATIONS=[]; // rádios fixas, sem filtros: {id,name,city,state,country,cc:"BR",lat,lon,logo,url} // backend próprio: GET /stations → [{id,name,city,state,country,lat,lon,logo,url}]
 const $=id=>document.getElementById(id);let audio=$("audio"),audioNext=$("audioNext");
 let stations=[], selected=null, interacting=false, lastSel=0, lastAct=0, lastSpin=0, skipRef=false;document.body.classList.add("no-station");
-let mapMode="simple",mapLayersReady=false,mapHandlersReady=false;
+let issOn=false,mapMode="simple",mapLayersReady=false,mapHandlersReady=false;
 const ESRI_STYLE={version:8,projection:{type:"globe"},sources:{esri:{type:"raster",tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,maxzoom:17,attribution:"Esri, Maxar, Earthstar Geographics e a comunidade de usuários GIS"}},layers:[{id:"esri",type:"raster",source:"esri"}]};
 const EMPTY_STYLE={version:8,sources:{},layers:[{id:"background",type:"background",paint:{"background-color":"#02070f"}}]};
 const map=new maplibregl.Map({container:"map",style:EMPTY_STYLE,center:HOME.center,zoom:HOME.zoom,minZoom:.8,maxZoom:17,maxPitch:75,attributionControl:false,pixelRatio:innerWidth<=700?1.25:Math.min(devicePixelRatio||1,1.5)});
@@ -1122,11 +1122,11 @@ void main(){if(uRound&&length(gl_PointCoord-0.5)>0.5)discard;o=vec4(uColor.rgb*u
     }
 
     /* ===== Modo do mapa: globo fixo (padrão, sem API) ou satélite 3D (MapTiler) ===== */
-    const curVal=()=>mapMode==="simple"?"simple:"+eraKey:mapMode;
+    const curVal=()=>mapMode==="simple"?"simple:"+eraKey:issOn?"esri:iss":mapMode;
     function setMapMode(val){
       const [mode,era]=String(val).split(":"),prev=mapMode;
-      if(mode==="satellite"&&(!MAPTILER_KEY||MAPTILER_KEY.startsWith("COLOQUE"))){toast("Para o modo MapTiler, coloque sua chave em MAPTILER_KEY no início do arquivo.");$("mapMode").value=curVal();return;}
-      mapMode=mode;if(mode==="simple"&&era)eraKey=era;
+      mapMode=mode;issOn=mode==="esri"&&era==="iss";if(mode==="simple"&&era)eraKey=era;
+      if(mode==="esri"&&prev==="esri"){try{localStorage.setItem("radiomaps:mode",curVal());}catch{}$("mapMode").value=curVal();return;} // mesmo mapa: só liga ou desliga a ISS
       try{localStorage.setItem("radiomaps:mode",curVal());}catch{}
       document.body.classList.toggle("simple-mode",mode==="simple");document.body.classList.toggle("esri-mode",mode==="esri");
       $("mapMode").value=curVal();$("b2").hidden=$("b3").hidden=mode==="simple";
@@ -1138,7 +1138,7 @@ void main(){if(uRound&&length(gl_PointCoord-0.5)>0.5)discard;o=vec4(uColor.rgb*u
       map.jumpTo({center:[gLon,gLat],zoom:Math.max(1.8,Math.min(8,1.5+gZoom*1.2)),pitch:0,bearing:0,padding:noPad});
       }
       mapLayersReady=false;
-      map.setStyle(mode==="esri"?JSON.parse(JSON.stringify(ESRI_STYLE)):`https://api.maptiler.com/maps/satellite/style.json?key=${MAPTILER_KEY}`,{diff:false});
+      map.setStyle(JSON.parse(JSON.stringify(ESRI_STYLE)),{diff:false});
       map.once("style.load",()=>{geocodeMissing(stations).then(()=>{pushStations();gDirty=true;});});
     }
     let flightMode=false,flightTimer=null,flightPos=null,flightBearing=0,flightBank=0,flightBankTarget=0,flightTurnDirection=0,flightSpeed=80000,planeScale=1,planeScaleTarget=1,flightListPointerActive=false,flightInfoLastRefresh=0,flightListLastRefresh=0,flightMiniMap=null,flightMiniEnabled=false,flightMiniLoaded=false,flightRadarLastUpdate=0,flightMiniStyle="atual",flightMiniStyleToken=0,flightTrail=[],flightMiniLastUpdate=0;
@@ -1335,7 +1335,7 @@ void main(){
     initFirebase();
     initGL();
     {let saved=null;try{saved=localStorage.getItem("radiomaps:mode");}catch{}
-     const ok=["simple:atual","simple:antigo","simple:jurassico","simple:politico","esri","satellite"].includes(saved)||!!(saved&&customGlobes[saved.slice(7)]);
+     const ok=["simple:atual","simple:antigo","simple:jurassico","simple:politico","esri","esri:iss"].includes(saved)||!!(saved&&customGlobes[saved.slice(7)]);
      if(ok&&saved!=="simple:atual")setMapMode(saved);else loadEarth(eraKey);}
     /* ===== Esteira (rastro) e anel branco serrilhado do sorteio ===== */
     let jet=null,_hopDur=0,jetMk=null,jetMapOn=false,redShown=true;
@@ -1686,11 +1686,10 @@ window.chase={stop,pose,lock,frame(map,pos,bearing,bank){
 })();
 </script>
 <style>
-.iss-pin{position:fixed;left:0;top:0;z-index:2;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;border:0;background:none;cursor:pointer;font-size:24px;line-height:44px}
-.maplibregl-marker.iss-pin{position:absolute;margin:0}
+.iss-pin{z-index:2;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;border:0;background:none;cursor:pointer;font-size:24px;line-height:44px}
+.maplibregl-marker.iss-pin{position:absolute;left:0;top:0;margin:0}
 .iss-pin::before{content:"";position:absolute;inset:5px;border:2px solid #ffd54a;border-radius:50%;background:#07132199;z-index:-1}
 .iss-pin small{position:absolute;top:40px;left:50%;transform:translateX(-50%);white-space:nowrap;font:600 11px/1.3 sans-serif;color:#fff3c4;background:#071321e6;border-radius:6px;padding:2px 7px}
-.iss-pin[hidden]{display:none}
 #issWin{position:fixed;z-index:33;right:16px;top:72px;width:min(480px,calc(100vw - 32px));display:flex;flex-direction:column;background:#0b1220;color:#dff6ff;border:1px solid #22d3ee;border-radius:12px;overflow:hidden;box-shadow:0 12px 40px #000a}
 #issWin[hidden]{display:none}
 #issWin.max{inset:0!important;width:auto;border:0;border-radius:0;z-index:38}
@@ -1701,8 +1700,7 @@ window.chase={stop,pose,lock,frame(map,pos,bearing,bank){
 #issWin iframe{width:100%;aspect-ratio:16/9;border:0;background:#000}
 #issWin.max iframe{aspect-ratio:auto;flex:1;min-height:0}
 #issWin footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;font-size:12px}
-#issPath{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
-body.flight-mode #issPath,body.flight-mode .iss-pin,body.flight-mode #issWin,body.flight-mode #issGo{display:none!important}
+#issGo[hidden]{display:none!important}
 </style>
 <div id="issWin" role="dialog" aria-label="Câmera ao vivo da ISS" hidden>
 <header><b>Câmera ao vivo da ISS</b><button type="button" id="issMax">Maximizar</button><button type="button" id="issClose">Fechar</button></header>
@@ -1735,14 +1733,15 @@ async function findPlace(){
   }catch{place="";}
 }
 async function poll(){
-  if(!document.hidden){
+  clearTimeout(pollTimer);
+  if(!document.hidden&&active()){
     try{const d=await getJSON(API+"/satellites/25544");d.at=Date.now();
       prev=last&&d.at-last.at<20000?last:null;last=d;
       if(d.at-placeAt>20000)setTimeout(()=>findPlace().then(text),1200);
     }catch(e){console.warn("[ISS]",e);if(last&&Date.now()-last.at>30000){last=prev=null;}}
     text();
   }
-  setTimeout(poll,5000);
+  clearTimeout(pollTimer);pollTimer=setTimeout(poll,5000);
 }
 
 /* órbita: anel fechado, calculado pelo plano em que a ISS gira (descontada a rotação da Terra) */
@@ -1750,10 +1749,11 @@ const D=Math.PI/180,SPIN=360/86164; // graus por segundo
 const vec=(lat,lon)=>[Math.cos(lat*D)*Math.cos(lon*D),Math.cos(lat*D)*Math.sin(lon*D),Math.sin(lat*D)];
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const unit=a=>{const n=Math.hypot(...a)||1;return a.map(x=>x/n);};
-let plane=null; // direção perpendicular à órbita, no instante t0
+let plane=null,orbitTimer=0,pollTimer=0;
+const active=()=>mapMode==="esri"&&issOn&&!flightMode; // só no modo Estação Internacional // direção perpendicular à órbita, no instante t0
 async function loadOrbit(){
-  let wait=300000;
-  if(!document.hidden){
+  clearTimeout(orbitTimer);let wait=300000;
+  if(!document.hidden&&active()){
     try{await new Promise(r=>setTimeout(r,1500));
       const t0=Math.floor(Date.now()/1000),ts=Array.from({length:10},(_,i)=>t0+i*300);
       const l=await getJSON(`${API}/satellites/25544/positions?timestamps=${ts.join(",")}`);
@@ -1762,7 +1762,7 @@ async function loadOrbit(){
       plane={t0,n:unit(n)};
     }catch(e){console.warn("[ISS] órbita:",e);wait=30000;}
   }else wait=5000;
-  setTimeout(loadOrbit,wait);
+  clearTimeout(orbitTimer);orbitTimer=setTimeout(loadOrbit,wait);
 }
 function ring(p){ // volta completa que passa pela posição atual
   if(!plane)return[];
@@ -1770,23 +1770,6 @@ function ring(p){ // volta completa que passa pela posição atual
   const c=vec(p.lat,p.lon),dot=c[0]*n[0]+c[1]*n[1]+c[2]*n[2],u=unit(c.map((q,i)=>q-dot*n[i])),w=cross(n,u),out=[];
   for(let t=0;t<=360;t+=3){const q=u.map((m,i)=>m*Math.cos(t*D)+w[i]*Math.sin(t*D));out.push({lat:Math.asin(Math.max(-1,Math.min(1,q[2])))/D,lon:Math.atan2(q[1],q[0])/D});}
   return out;
-}
-/* no globo fixo a órbita fica na altitude real, um pouco acima da superfície */
-function lift(q,g){const a=gP(q.lon,q.lat,g),k=1+(last?last.altitude:420)/6371,x=g.cx+(a[0]-g.cx)*k,y=g.cy+(a[1]-g.cy)*k;
-  return{x,y,seen:a[2]>0||Math.hypot(x-g.cx,y-g.cy)>g.r};} // seen: não está atrás do planeta
-const cv=document.createElement("canvas");cv.id="issPath";cv.setAttribute("aria-hidden","true");document.body.appendChild(cv);
-function drawPath(p){
-  const dpr=Math.min(devicePixelRatio||1,1.5),W=Math.round(innerWidth*dpr),H=Math.round(innerHeight*dpr),c=cv.getContext("2d");
-  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}
-  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H);
-  if(!p||mapMode!=="simple")return;
-  const g=gGeom(),b=globeCanvas.getBoundingClientRect(),pts=ring(p).map(q=>lift(q,g));
-  c.setTransform(dpr,0,0,dpr,b.left*dpr,b.top*dpr);c.lineWidth=2;c.lineCap="round";
-  for(const front of [false,true]){ // o lado de trás aparece fraco e tracejado
-    c.setLineDash(front?[]:[4,7]);c.strokeStyle=front?"#ffd54a":"rgba(255,213,74,.3)";c.beginPath();
-    for(let i=1;i<pts.length;i++)if((pts[i-1].seen&&pts[i].seen)===front){c.moveTo(pts[i-1].x,pts[i-1].y);c.lineTo(pts[i].x,pts[i].y);}
-    c.stroke();
-  }
 }
 let lineAt=0;
 function mapPath(p){ // modos de satélite: camadas do MapLibre (recriadas quando o estilo muda)
@@ -1808,36 +1791,43 @@ function makePin(){
   for(const t of ["pointerdown","mousedown","touchstart","dblclick"])b.addEventListener(t,e=>e.stopPropagation(),{passive:true});
   return b;
 }
-const flat=makePin();document.body.appendChild(flat);
-const sat=makePin();sat.hidden=false;
+const sat=makePin();
 const marker=new maplibregl.Marker({element:sat,opacityWhenCovered:"0"});
 let onMap=false;
 
 function text(){
   const ok=!!last;
   const where=ok?(place||"em órbita"):"";
-  for(const b of [flat,sat]){b.querySelector("small").textContent=ok?"ISS "+where:"ISS";
+  for(const b of [sat]){b.querySelector("small").textContent=ok?"ISS "+where:"ISS";
     b.title=ok?`ISS ${where}. Altitude ${Math.round(last.altitude)} km, ${Math.round(last.velocity).toLocaleString("pt-BR")} km/h. Clique para ver a câmera.`:"";}
   $("issInfo").textContent=ok?`${where.charAt(0).toUpperCase()+where.slice(1)} (${last.latitude.toFixed(1)}°, ${last.longitude.toFixed(1)}°), ${Math.round(last.altitude)} km de altitude`:"Posição indisponível no momento";
 }
+let on=false,centered=false;
+function clearMap(){
+  if(onMap){marker.remove();onMap=false;}
+  try{if(map.getLayer("iss0"))map.removeLayer("iss0");if(map.getSource("iss"))map.removeSource("iss");}catch{}
+}
 function frame(){
-  const p=now(),simple=mapMode==="simple";
-  if(p&&!simple){marker.setLngLat([p.lon,p.lat]);if(!onMap){marker.addTo(map);onMap=true;}}
-  else if(onMap){marker.remove();onMap=false;}
-  let show=false;
-  if(p&&simple){const q=lift(p,gGeom());
-    if(q.seen){const b=globeCanvas.getBoundingClientRect();flat.style.transform=`translate(${b.left+q.x}px,${b.top+q.y}px)`;show=true;}}
-  flat.hidden=!show;
-  drawPath(p);if(p&&!simple){if(!map.getSource("iss"))lineAt=0;mapPath(p);}
+  if(active()!==on){
+    on=!on;$("issGo").hidden=!on;
+    if(on){centered=false;lineAt=0;poll();loadOrbit();}
+    else{clearMap();close();last=prev=plane=null;place="";placeAt=0;}
+  }
+  const p=on&&now();
+  if(p){
+    marker.setLngLat([p.lon,p.lat]);if(!onMap){marker.addTo(map);onMap=true;}
+    if(!map.getSource("iss"))lineAt=0;mapPath(p);
+    if(!centered){centered=true;center(p);}
+  }
   requestAnimationFrame(frame);
 }
+function center(p){exitIntro();stopSpin();map.flyTo({center:[p.lon,p.lat],zoom:2,padding:noPad});}
 
 /* botão no topo: gira o globo até a ISS (ela pode estar no lado de trás) */
-const go=document.createElement("button");go.id="issGo";go.type="button";go.textContent="🛰️";go.title="Localizar a ISS";go.setAttribute("aria-label","Localizar a ISS");
+const go=document.createElement("button");go.id="issGo";go.hidden=true;go.type="button";go.textContent="🛰️";go.title="Localizar a ISS";go.setAttribute("aria-label","Localizar a ISS");
 go.onclick=()=>{
   const p=now();if(!p)return toast("Ainda não recebi a posição da ISS. Tente em alguns segundos.");
-  exitIntro();stopSpin();
-  if(mapMode==="simple")animGlobe(p.lon,p.lat,gFitZoom(),1400);else map.flyTo({center:[p.lon,p.lat],zoom:2.5,padding:noPad});
+  center(p);
   toast("ISS "+(place||"em órbita")+". Toque no satélite para abrir a câmera.");
 };
 document.querySelector(".top").prepend(go);
@@ -1873,7 +1863,7 @@ window.issAdmin=()=>{
     try{await fbReady;await fbDb.ref(PATH).set({url:u});setCam(u);if(!win.hidden)open();admList();toast("Câmera da ISS salva no Firebase.");}
     catch(x){admFail(d,x);}};
 };
-poll();loadOrbit();frame();
+frame();
 })();
 </script>
 </body>
