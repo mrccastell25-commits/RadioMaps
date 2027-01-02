@@ -233,7 +233,7 @@ body.esri-mode #esriAttr{display:none!important}
 const MAPTILER_KEY="COLOQUE_SUA_NOVA_CHAVE_MAPTILER_AQUI"; // só é usada no modo Satélite 3D
 const HOME={center:[-51.18,-29.9],zoom:1.8};
 const RADIOMAPS_API="";
-const APP_VERSION="2027.01.02-a"; // muda a cada atualização do app
+const APP_VERSION="2027.01.02-b"; // muda a cada atualização do app
 let catMeta={t:0,n:0};
 const CATALOG_URL="estacoes.json"; // catálogo único gerado por construtor.html
 const DIAL_URL="dialtuner_br.json"; // gerado por sync_dialtuner.mjs (opcional)
@@ -1701,7 +1701,8 @@ window.chase={stop,pose,lock,frame(map,pos,bearing,bank){
 #issWin iframe{width:100%;aspect-ratio:16/9;border:0;background:#000}
 #issWin.max iframe{aspect-ratio:auto;flex:1;min-height:0}
 #issWin footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;font-size:12px}
-body.flight-mode .iss-pin,body.flight-mode #issWin,body.flight-mode #issGo{display:none!important}
+#issPath{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+body.flight-mode #issPath,body.flight-mode .iss-pin,body.flight-mode #issWin,body.flight-mode #issGo{display:none!important}
 </style>
 <div id="issWin" role="dialog" aria-label="Câmera ao vivo da ISS" hidden>
 <header><b>Câmera ao vivo da ISS</b><button type="button" id="issMax">Maximizar</button><button type="button" id="issClose">Fechar</button></header>
@@ -1744,6 +1745,57 @@ async function poll(){
   setTimeout(poll,5000);
 }
 
+/* trajetória: 45 min já percorridos (linha contínua) e 90 min à frente (tracejada) */
+let track=[];
+async function loadTrack(){
+  let wait=300000;
+  if(!document.hidden){
+    try{const t0=Math.floor(Date.now()/1000),ts=[],all=[];for(let m=-45;m<=90;m+=3)ts.push(t0+m*60);
+      for(let i=0;i<ts.length;i+=10){ // até 10 instantes por consulta, sem passar do limite da API
+        await new Promise(r=>setTimeout(r,1500));
+        all.push(...await getJSON(`${API}/satellites/25544/positions?timestamps=${ts.slice(i,i+10).join(",")}`));
+      }
+      track=all.map(d=>({t:d.timestamp*1000,lat:d.latitude,lon:d.longitude}));
+    }catch(e){console.warn("[ISS] trajetória:",e);wait=30000;}
+  }else wait=5000;
+  setTimeout(loadTrack,wait);
+}
+const D=Math.PI/180;
+function arc(a,b){ // divide o trecho em partes seguindo a curvatura da Terra
+  const v=p=>[Math.cos(p.lat*D)*Math.cos(p.lon*D),Math.cos(p.lat*D)*Math.sin(p.lon*D),Math.sin(p.lat*D)],A=v(a),B=v(b),out=[];
+  for(let i=1;i<=6;i++){const k=i/6,[x,y,z]=A.map((n,j)=>n+(B[j]-n)*k);out.push({lon:Math.atan2(y,x)/D,lat:Math.atan2(z,Math.hypot(x,y))/D});}
+  return out;
+}
+function paths(p){ // [percorrido, previsto], os dois ligados à posição atual
+  const t=Date.now(),smooth=l=>l.reduce((o,q,i)=>o.concat(i?arc(l[i-1],q):[q]),[]);
+  if(!track.length)return[[],[]];
+  return[smooth([...track.filter(q=>q.t<t-5000),p]),smooth([p,...track.filter(q=>q.t>t+5000)])];
+}
+const cv=document.createElement("canvas");cv.id="issPath";cv.setAttribute("aria-hidden","true");document.body.appendChild(cv);
+function drawPath(p){
+  const dpr=Math.min(devicePixelRatio||1,1.5),W=Math.round(innerWidth*dpr),H=Math.round(innerHeight*dpr),c=cv.getContext("2d");
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}
+  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H);
+  if(!p||mapMode!=="simple")return;
+  const g=gGeom(),b=globeCanvas.getBoundingClientRect();c.setTransform(dpr,0,0,dpr,b.left*dpr,b.top*dpr);c.lineWidth=2;c.lineCap="round";
+  paths(p).forEach((line,i)=>{
+    c.setLineDash(i?[6,7]:[]);c.strokeStyle=i?"rgba(255,213,74,.75)":"#ffd54a";c.beginPath();let pen=false;
+    for(const q of line){const a=gP(q.lon,q.lat,g);if(a[2]>0){pen?c.lineTo(a[0],a[1]):c.moveTo(a[0],a[1]);pen=true;}else pen=false;}
+    c.stroke();
+  });
+}
+let lineAt=0;
+function mapPath(p){ // modos de satélite: camadas do MapLibre (recriadas quando o estilo muda)
+  if(Date.now()-lineAt<1000)return;
+  try{
+    const feats=paths(p).map((line,i)=>{let lon=null;return{type:"Feature",properties:{next:i},geometry:{type:"LineString",coordinates:line.map(q=>{let x=q.lon;if(lon!==null)x+=Math.round((lon-x)/360)*360;lon=x;return[x,q.lat];})}};}).filter(f=>f.geometry.coordinates.length>1);
+    const data={type:"FeatureCollection",features:feats};
+    if(map.getSource("iss"))map.getSource("iss").setData(data);else map.addSource("iss",{type:"geojson",data});
+    for(const i of [0,1])if(!map.getLayer("iss"+i))map.addLayer({id:"iss"+i,type:"line",source:"iss",filter:["==",["get","next"],i],paint:Object.assign({"line-color":"#ffd54a","line-width":2},i?{"line-dasharray":[3,3],"line-opacity":.75}:{})});
+    lineAt=Date.now();
+  }catch{} // estilo ainda carregando: tenta no próximo quadro
+}
+
 /* marcadores: um para o globo fixo e outro para os modos de satélite */
 function makePin(){
   const b=document.createElement("button");b.type="button";b.className="iss-pin";b.hidden=true;
@@ -1772,6 +1824,7 @@ function frame(){
   if(p&&simple){const g=gGeom(),q=gP(p.lon,p.lat,g);
     if(q[2]>.05){const b=globeCanvas.getBoundingClientRect();flat.style.transform=`translate(${b.left+q[0]}px,${b.top+q[1]}px)`;show=true;}}
   flat.hidden=!show;
+  drawPath(p);if(p&&!simple){if(!map.getSource("iss"))lineAt=0;mapPath(p);}
   requestAnimationFrame(frame);
 }
 
@@ -1816,7 +1869,7 @@ window.issAdmin=()=>{
     try{await fbReady;await fbDb.ref(PATH).set({url:u});setCam(u);if(!win.hidden)open();admList();toast("Câmera da ISS salva no Firebase.");}
     catch(x){admFail(d,x);}};
 };
-poll();frame();
+poll();loadTrack();frame();
 })();
 </script>
 </body>
